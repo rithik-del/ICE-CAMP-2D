@@ -2,7 +2,14 @@
 
 const canvas = document.querySelector("#game");
 const context = canvas.getContext("2d");
-const scene = { width: 1280, height: 720, lastFrame: 0 };
+const scene = { width: 1280, height: 720, lastFrame: 0, time: 0 };
+const snow = Array.from({ length: 125 }, (_, index) => ({
+  x: (index * 197 + 31) % scene.width,
+  y: (index * 113 + 17) % scene.height,
+  radius: 0.8 + (index % 4) * 0.45,
+  speed: 18 + (index % 7) * 6,
+  drift: (index % 5 - 2) * 5
+}));
 
 function resizeCanvas() {
   const bounds = canvas.getBoundingClientRect();
@@ -15,15 +22,121 @@ function resizeCanvas() {
 function drawFrame(timestamp) {
   const delta = Math.min((timestamp - scene.lastFrame) / 1000 || 0, 0.05);
   scene.lastFrame = timestamp;
-  context.clearRect(0, 0, scene.width, scene.height);
-  context.fillStyle = "#b9dbe5";
-  context.fillRect(0, 0, scene.width, scene.height);
-  context.fillStyle = "rgba(255, 255, 255, 0.36)";
-  context.beginPath();
-  context.ellipse(640, 415, 570, 235, 0, 0, Math.PI * 2);
-  context.fill();
-  void delta;
+  scene.time += delta;
+  drawEnvironment();
+  drawSnow(delta);
   requestAnimationFrame(drawFrame);
+}
+
+function drawEnvironment() {
+  const sky = context.createLinearGradient(0, 0, 0, scene.height);
+  sky.addColorStop(0, "#7299aa");
+  sky.addColorStop(0.47, "#b8d5dc");
+  sky.addColorStop(1, "#e5f2f2");
+  context.fillStyle = sky;
+  context.fillRect(0, 0, scene.width, scene.height);
+
+  context.fillStyle = "rgba(229, 244, 246, 0.68)";
+  context.beginPath();
+  context.moveTo(0, 358);
+  context.lineTo(180, 218);
+  context.lineTo(322, 342);
+  context.lineTo(493, 184);
+  context.lineTo(717, 360);
+  context.lineTo(927, 228);
+  context.lineTo(1110, 350);
+  context.lineTo(1280, 232);
+  context.lineTo(1280, 498);
+  context.lineTo(0, 498);
+  context.closePath();
+  context.fill();
+
+  const ice = context.createLinearGradient(0, 360, 0, scene.height);
+  ice.addColorStop(0, "#e4f2f1");
+  ice.addColorStop(1, "#b9d9df");
+  context.fillStyle = ice;
+  context.fillRect(0, 360, scene.width, 360);
+
+  context.fillStyle = "rgba(255, 255, 255, 0.38)";
+  context.beginPath();
+  context.ellipse(630, 448, 560, 192, 0, 0, Math.PI * 2);
+  context.fill();
+
+  drawCabin(134, 282, 1);
+  drawCabin(1045, 328, 0.72);
+  drawIceRidge(410, 486, 250, 58);
+  drawIceRidge(818, 545, 330, 75);
+  drawIceRidge(65, 607, 300, 58);
+}
+
+function drawCabin(x, y, scale) {
+  context.save();
+  context.translate(x, y);
+  context.scale(scale, scale);
+  context.fillStyle = "rgba(44, 75, 86, 0.16)";
+  context.beginPath();
+  context.ellipse(104, 119, 111, 20, 0, 0, Math.PI * 2);
+  context.fill();
+  context.fillStyle = "#566f78";
+  context.fillRect(16, 44, 176, 76);
+  context.fillStyle = "#435d67";
+  context.beginPath();
+  context.moveTo(0, 48);
+  context.lineTo(104, 0);
+  context.lineTo(208, 48);
+  context.closePath();
+  context.fill();
+  context.fillStyle = "#c8e3e5";
+  context.beginPath();
+  context.moveTo(12, 45);
+  context.lineTo(104, 4);
+  context.lineTo(196, 45);
+  context.lineTo(178, 44);
+  context.lineTo(104, 18);
+  context.lineTo(29, 48);
+  context.closePath();
+  context.fill();
+  context.fillStyle = "#91b5bd";
+  context.fillRect(46, 65, 34, 30);
+  context.fillStyle = "#d6ebeb";
+  context.fillRect(49, 68, 28, 24);
+  context.fillStyle = "#e9c78e";
+  context.fillRect(137, 71, 30, 49);
+  context.fillStyle = "rgba(255, 210, 135, 0.6)";
+  context.fillRect(139, 73, 26, 22);
+  context.restore();
+}
+
+function drawIceRidge(x, y, width, height) {
+  context.fillStyle = "rgba(115, 161, 174, 0.24)";
+  context.beginPath();
+  context.moveTo(x, y);
+  context.lineTo(x + width * 0.24, y - height);
+  context.lineTo(x + width * 0.46, y - height * 0.35);
+  context.lineTo(x + width * 0.72, y - height * 0.85);
+  context.lineTo(x + width, y);
+  context.closePath();
+  context.fill();
+  context.strokeStyle = "rgba(255, 255, 255, 0.62)";
+  context.lineWidth = 3;
+  context.stroke();
+}
+
+function drawSnow(delta) {
+  context.fillStyle = "rgba(255, 255, 255, 0.78)";
+  snow.forEach((flake) => {
+    flake.y += flake.speed * delta;
+    flake.x += (flake.drift + Math.sin(scene.time + flake.y * 0.01) * 5) * delta;
+    if (flake.y > scene.height + 4) {
+      flake.y = -4;
+      flake.x = (flake.x + 113) % scene.width;
+    }
+    if (flake.x < 0) flake.x += scene.width;
+    if (flake.x > scene.width) flake.x -= scene.width;
+    context.beginPath();
+    context.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2);
+    context.fill();
+  });
 }
 
 window.addEventListener("resize", resizeCanvas);
