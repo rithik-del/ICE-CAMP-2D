@@ -1,0 +1,116 @@
+:root {
+  color-scheme: dark;
+  font-family: "Segoe UI", sans-serif;
+  background: #071827;
+  color: #eef7fb;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  padding: 28px;
+  background:
+    radial-gradient(ellipse at 50% 46%, rgba(35, 83, 106, 0.2), transparent 58%),
+    #071827;
+}
+
+.game-shell {
+  width: min(1120px, 100%);
+}
+
+.topbar,
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.topbar {
+  height: 48px;
+  margin-bottom: 15px;
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #f2f8fb;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-decoration: none;
+}
+
+.wordmark-mark {
+  color: #87d8e7;
+  font-size: 23px;
+}
+
+.wordmark-light {
+  color: #9db4c0;
+  font-weight: 500;
+}
+
+.topbar-caption,
+.footer {
+  color: #8096a3;
+  font-family: Consolas, monospace;
+  font-size: 10px;
+  letter-spacing: 0.13em;
+}
+
+.topbar-caption i {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin: 0 7px 1px;
+  border-radius: 50%;
+  background: #7ed7d0;
+}
+
+.game-frame {
+  overflow: hidden;
+  border: 1px solid rgba(202, 234, 245, 0.16);
+  border-radius: 12px;
+  background: #b6dce7;
+  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.36), 0 0 60px rgba(81, 169, 197, 0.08);
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+}
+
+.footer {
+  padding: 15px 2px 0;
+  font-size: 9px;
+}
+
+.footer-right b {
+  padding: 0 4px;
+  color: #6bc7d0;
+}
+
+@media (max-width: 560px) {
+  body {
+    padding: 18px 12px;
+  }
+
+  .topbar-caption {
+    font-size: 8px;
+  }
+
+  .footer {
+    font-size: 8px;
+  }
+}
