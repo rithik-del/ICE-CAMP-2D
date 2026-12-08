@@ -5,13 +5,43 @@ const context = canvas.getContext("2d");
 const scene = { width: 1280, height: 720, lastFrame: 0, time: 0 };
 const ui = {
   layer: document.querySelector("#menu-layer"),
+  hud: document.querySelector("#game-hud"),
   screens: {
     title: document.querySelector("#title-screen"),
     levels: document.querySelector("#levels-screen"),
     instructions: document.querySelector("#instructions-screen")
   }
 };
-const state = { screen: "title", soundEnabled: true, selectedLevel: 0 };
+const routes = [
+  { name: "FIRST LIGHT", duration: 300 },
+  { name: "BLUE HOUR", duration: 240 },
+  { name: "WHITEOUT", duration: 180 }
+];
+const hud = {
+  route: document.querySelector("#route-label"),
+  objective: document.querySelector("#objective-label"),
+  timer: document.querySelector("#timer-label"),
+  temperature: document.querySelector("#temperature-label"),
+  temperatureStatus: document.querySelector("#temperature-status"),
+  temperatureMeter: document.querySelector("#temperature-meter"),
+  heat: document.querySelector("#heat-label"),
+  heatMeter: document.querySelector("#heat-meter"),
+  health: document.querySelector("#health-label"),
+  wood: document.querySelector("#wood-count"),
+  food: document.querySelector("#food-count"),
+  medical: document.querySelector("#medical-count")
+};
+const state = {
+  screen: "title",
+  soundEnabled: true,
+  selectedLevel: 0,
+  remainingTime: routes[0].duration,
+  bodyTemperature: 36.5,
+  heatLevel: 72,
+  health: 100,
+  inventory: { wood: 0, food: 0, medical: 0 },
+  objective: "Gather supplies for the camp"
+};
 const player = { x: 640, y: 450, radius: 13, speed: 205, directionX: 0, directionY: 1, walkTime: 0, target: null };
 const keys = new Set();
 const cabinBounds = [
@@ -39,11 +69,36 @@ function drawFrame(timestamp) {
   const delta = Math.min((timestamp - scene.lastFrame) / 1000 || 0, 0.05);
   scene.lastFrame = timestamp;
   scene.time += delta;
+  updateSurvivalClock(delta);
   updatePlayer(delta);
+  updateHUD();
   drawEnvironment();
   drawPlayer();
   drawSnow(delta);
   requestAnimationFrame(drawFrame);
+}
+
+function updateSurvivalClock(delta) {
+  if (state.screen !== "playing") return;
+  state.remainingTime = Math.max(0, state.remainingTime - delta);
+  if (state.remainingTime === 0) state.screen = "expired";
+}
+
+function updateHUD() {
+  const minutes = Math.floor(state.remainingTime / 60);
+  const seconds = Math.floor(state.remainingTime % 60);
+  hud.route.textContent = `FIELD NOTE / ${routes[state.selectedLevel].name}`;
+  hud.objective.textContent = state.objective;
+  hud.timer.textContent = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+  hud.temperature.textContent = `${state.bodyTemperature.toFixed(1)} C`;
+  hud.temperatureMeter.style.width = `${Math.max(0, Math.min(100, (state.bodyTemperature - 25) / 12 * 100))}%`;
+  hud.temperatureStatus.textContent = state.bodyTemperature <= 32 ? "DANGER" : state.bodyTemperature <= 34 ? "COLD" : "STABLE";
+  hud.heat.textContent = `${Math.round(state.heatLevel)}%`;
+  hud.heatMeter.style.width = `${Math.max(0, Math.min(100, state.heatLevel))}%`;
+  hud.health.textContent = `HEALTH ${Math.round(state.health)}%`;
+  hud.wood.textContent = state.inventory.wood;
+  hud.food.textContent = state.inventory.food;
+  hud.medical.textContent = state.inventory.medical;
 }
 
 function drawEnvironment() {
@@ -265,9 +320,16 @@ function playClick() {
 
 function beginExpedition() {
   state.screen = "playing";
+  state.remainingTime = routes[state.selectedLevel].duration;
+  state.bodyTemperature = 36.5;
+  state.heatLevel = 72;
+  state.health = 100;
+  state.inventory = { wood: 0, food: 0, medical: 0 };
+  state.objective = "Gather supplies for the camp";
   player.x = 640;
   player.y = 450;
   player.target = null;
+  ui.hud.hidden = false;
   ui.layer.hidden = true;
 }
 

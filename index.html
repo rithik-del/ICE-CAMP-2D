@@ -62,6 +62,43 @@
             <div class="screen-actions"><button class="button button-primary" id="guide-play" type="button">I'm ready <span aria-hidden="true">-&gt;</span></button><button class="text-button" data-screen="title" type="button">Back</button></div>
           </section>
         </div>
+        <aside class="game-hud" id="game-hud" aria-label="Survival status" hidden>
+          <div class="hud-topline">
+            <section class="hud-card hud-objective" aria-live="polite">
+              <span class="hud-label" id="route-label">FIELD NOTE / FIRST LIGHT</span>
+              <strong id="objective-label">Gather supplies for the camp</strong>
+              <span class="objective-hint">Stay warm. Keep moving.</span>
+            </section>
+            <section class="hud-card hud-clock" aria-label="Time remaining">
+              <span class="hud-label">TIME TO DAWN</span>
+              <strong id="timer-label">05:00</strong>
+            </section>
+          </div>
+          <div class="hud-bottomline">
+            <section class="hud-card hud-vitals">
+              <div class="meter-row">
+                <span class="meter-icon temperature-icon" aria-hidden="true">T</span>
+                <span class="meter-copy"><span>BODY TEMPERATURE</span><strong id="temperature-label">36.5 C</strong></span>
+                <span class="meter-status" id="temperature-status">STABLE</span>
+              </div>
+              <div class="meter-track"><span class="meter-fill temp-fill" id="temperature-meter"></span></div>
+              <div class="meter-row heat-row">
+                <span class="meter-icon heat-icon" aria-hidden="true">F</span>
+                <span class="meter-copy"><span>CAMP HEAT</span><strong id="heat-label">72%</strong></span>
+                <span class="meter-status" id="health-label">HEALTH 100%</span>
+              </div>
+              <div class="meter-track"><span class="meter-fill heat-fill" id="heat-meter"></span></div>
+            </section>
+            <section class="hud-card hud-inventory" aria-label="Supplies">
+              <span class="hud-label">SUPPLIES</span>
+              <div class="supply-list">
+                <span><i class="supply-dot wood-dot"></i>WOOD <b id="wood-count">0</b></span>
+                <span><i class="supply-dot food-dot"></i>FOOD <b id="food-count">0</b></span>
+                <span><i class="supply-dot cloth-dot"></i>MEDICAL <b id="medical-count">0</b></span>
+              </div>
+            </section>
+          </div>
+        </aside>
       </section>
       <footer class="footer">
         <span>THE WHITEOUT IS CLOSING IN</span>
