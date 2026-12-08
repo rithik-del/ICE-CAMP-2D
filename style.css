@@ -105,6 +105,15 @@ canvas {
   display: none;
 }
 
+.menu-layer.pause-mode {
+  justify-content: center;
+  background: rgba(6, 19, 28, 0.76);
+}
+
+.menu-layer.result-mode {
+  background: linear-gradient(90deg, rgba(8, 25, 37, 0.94), rgba(10, 30, 42, 0.76) 62%, rgba(10, 30, 42, 0.32));
+}
+
 .game-hud {
   position: absolute;
   inset: 0;
@@ -174,6 +183,30 @@ canvas {
   color: #f0c582;
   font: 23px Consolas, monospace;
   letter-spacing: 0.04em;
+}
+
+.hud-actions {
+  display: flex;
+  gap: 4px;
+  margin-top: 3px;
+  pointer-events: auto;
+}
+
+.hud-actions button {
+  min-width: 24px;
+  height: 23px;
+  border: 1px solid rgba(220, 241, 245, 0.22);
+  border-radius: 3px;
+  padding: 0 5px;
+  background: rgba(230, 244, 246, 0.1);
+  color: #d7e8e9;
+  font: 8px Consolas, monospace;
+  cursor: pointer;
+}
+
+.hud-actions button:hover {
+  border-color: #efc783;
+  color: #f4cb89;
 }
 
 .hud-vitals {
@@ -563,8 +596,12 @@ a:focus-visible {
   }
 
   .menu-layer {
-    padding: 18px;
-    background: rgba(8, 25, 37, 0.81);
+    position: fixed;
+    z-index: 10;
+    inset: 0;
+    overflow-y: auto;
+    padding: 24px 20px;
+    background: #081925;
   }
 
   .game-hud {
@@ -596,6 +633,17 @@ a:focus-visible {
 
   .hud-clock strong {
     font-size: 16px;
+  }
+
+  .hud-actions {
+    gap: 2px;
+  }
+
+  .hud-actions button {
+    min-width: 20px;
+    height: 20px;
+    padding: 0 3px;
+    font-size: 7px;
   }
 
   .hud-vitals {

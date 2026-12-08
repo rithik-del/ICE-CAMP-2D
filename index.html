@@ -24,12 +24,12 @@
             <h1 id="game-title">ICE<br><span>CAMP</span></h1>
             <p class="menu-copy">The storm took your trail. Keep the fire alive, gather what you can, and make it through the long night.</p>
             <div class="menu-actions">
-              <button class="button button-primary" id="play-button" type="button">Begin expedition <span aria-hidden="true">-&gt;</span></button>
+              <button class="button button-primary" id="play-button" type="button">Play expedition <span aria-hidden="true">-&gt;</span></button>
               <button class="button button-secondary" data-screen="levels" type="button">Choose a route</button>
               <button class="button button-secondary" data-screen="instructions" type="button">Field guide</button>
               <button class="sound-toggle" id="sound-button" type="button" aria-pressed="true"><span class="sound-icon" aria-hidden="true">)))</span> Sound on</button>
             </div>
-            <p class="menu-footnote">WASD / ARROWS TO MOVE <span>|</span> E TO INTERACT</p>
+            <p class="menu-footnote">WASD / ARROWS TO MOVE <span>|</span> E TO COLLECT / STOKE</p>
           </section>
           <section class="menu-panel sub-screen" id="levels-screen" aria-labelledby="levels-title" hidden>
             <p class="eyebrow"><span></span> CHOOSE YOUR EXPEDITION</p>
@@ -54,12 +54,28 @@
             <div class="guide-controls">
               <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <b>Move</b></span>
               <span><kbd>ARROWS</kbd> <b>Move</b></span>
-              <span><kbd>E</kbd> <b>Interact / stoke fire</b></span>
+              <span><kbd>E</kbd> <b>Collect / stoke fire</b></span>
               <span><kbd>SPACE</kbd> <b>Pause / resume</b></span>
               <span><kbd>R</kbd> <b>Restart expedition</b></span>
               <span><kbd>MOUSE</kbd> <b>Choose a direction</b></span>
             </div>
             <div class="screen-actions"><button class="button button-primary" id="guide-play" type="button">I'm ready <span aria-hidden="true">-&gt;</span></button><button class="text-button" data-screen="title" type="button">Back</button></div>
+          </section>
+          <section class="menu-panel sub-screen" id="pause-screen" aria-labelledby="pause-title" hidden>
+            <p class="eyebrow"><span></span> FIELD STATION / SAFE MOMENT</p>
+            <h2 id="pause-title">Take a breath.</h2>
+            <p class="guide-copy">The storm can wait. Your expedition is paused.</p>
+            <div class="menu-actions">
+              <button class="button button-primary" id="resume-button" type="button">Resume expedition <span aria-hidden="true">-&gt;</span></button>
+              <button class="button button-secondary" id="pause-restart" type="button">Restart this route</button>
+              <button class="sound-toggle" id="pause-sound" type="button" aria-pressed="true"><span class="sound-icon" aria-hidden="true">)))</span> Sound on</button>
+            </div>
+          </section>
+          <section class="menu-panel sub-screen" id="result-screen" aria-labelledby="result-title" hidden>
+            <p class="eyebrow"><span></span> EXPEDITION REPORT</p>
+            <h2 id="result-title">The camp is ready.</h2>
+            <p class="guide-copy" id="result-copy">You brought the essential supplies home before the storm closed in.</p>
+            <div class="screen-actions"><button class="button button-primary" id="result-retry" type="button">Play this route again <span aria-hidden="true">-&gt;</span></button><button class="text-button" id="result-menu" type="button">Main menu</button></div>
           </section>
         </div>
         <aside class="game-hud" id="game-hud" aria-label="Survival status" hidden>
@@ -72,6 +88,11 @@
             <section class="hud-card hud-clock" aria-label="Time remaining">
               <span class="hud-label">TIME TO DAWN</span>
               <strong id="timer-label">05:00</strong>
+              <div class="hud-actions">
+                <button id="pause-button" type="button" aria-label="Pause expedition" title="Pause (Space)">II</button>
+                <button id="restart-button" type="button" aria-label="Restart route" title="Restart (R)">R</button>
+                <button id="game-sound-button" type="button" aria-label="Toggle sound" aria-pressed="true">SOUND ON</button>
+              </div>
             </section>
           </div>
           <div class="hud-bottomline">

@@ -9,7 +9,9 @@ const ui = {
   screens: {
     title: document.querySelector("#title-screen"),
     levels: document.querySelector("#levels-screen"),
-    instructions: document.querySelector("#instructions-screen")
+    instructions: document.querySelector("#instructions-screen"),
+    pause: document.querySelector("#pause-screen"),
+    result: document.querySelector("#result-screen")
   }
 };
 const routes = [
@@ -42,7 +44,6 @@ const state = {
   health: 100,
   inventory: { wood: 0, food: 0, medical: 0 },
   foundSupplies: { wood: 0, food: 0, medical: 0 },
-  objective: "Gather supplies for the camp",
   nearHeatSource: false,
   inWind: false,
   feedback: "",
@@ -91,12 +92,22 @@ function resizeCanvas() {
   context.setTransform(canvas.width / scene.width, 0, 0, canvas.height / scene.height, 0, 0);
 }
 
+function checkExpeditionProgress() {
+  if (state.screen !== "playing") return;
+  const suppliesSecured = Object.keys(supplyTargets).every((type) => state.foundSupplies[type] >= supplyTargets[type]);
+  const returnedToFire = Math.hypot(player.x - campfire.x, player.y - campfire.y) <= campfire.warmthRadius;
+  if (suppliesSecured && returnedToFire && campfire.active) {
+    finishExpedition("won", "You brought the essential supplies home and kept the campfire burning.");
+  }
+}
+
 function drawFrame(timestamp) {
   const delta = Math.min((timestamp - scene.lastFrame) / 1000 || 0, 0.05);
   scene.lastFrame = timestamp;
   scene.time += delta;
   updateSurvivalClock(delta);
   updatePlayer(delta);
+  checkExpeditionProgress();
   updateHUD();
   drawEnvironment();
   drawPlayer();
@@ -122,9 +133,14 @@ function updateSurvivalClock(delta) {
   }
   if (state.bodyTemperature < 32.5) {
     state.health = Math.max(0, state.health - delta * 0.9);
-    if (state.health === 0) state.screen = "lost";
+    if (state.health === 0) {
+      finishExpedition("lost", "The cold became too much before you could secure the camp.");
+      return;
+    }
   }
-  if (state.remainingTime === 0 && state.screen === "playing") state.screen = "expired";
+  if (state.remainingTime === 0) {
+    finishExpedition("lost", "The storm closed in before the camp was ready.");
+  }
 }
 
 function updateHUD() {
@@ -136,7 +152,7 @@ function updateHUD() {
     .map((type) => `${supplyTargets[type] - state.foundSupplies[type]} ${type}`);
   const suppliesSecured = needed.length === 0;
   hud.route.textContent = `FIELD NOTE / ${routes[state.selectedLevel].name}`;
-  hud.objective.textContent = suppliesSecured ? "All essential supplies secured" : `Find ${needed.join(", ")} (${Math.min(6, collected)}/6)`;
+  hud.objective.textContent = suppliesSecured ? "Return to the fire to secure supplies" : `Find ${needed.join(", ")} (${Math.min(6, collected)}/6)`;
   if (scene.time > state.feedbackUntil) state.feedback = "";
   const nearbySupply = findNearbySupply();
   const hazardHint = state.inWind ? "Cutting wind. Move out of the gust." : player.onIce ? "Slippery ice. Ease your steps." : state.nearHeatSource ? "The fire is warming you." : campfire.active ? "Return to the fire when cold." : "The fire is out. Find wood to relight it.";
@@ -526,6 +542,8 @@ function drawPlayer() {
 
 function showMenuScreen(name) {
   state.screen = name;
+  ui.layer.classList.toggle("pause-mode", name === "pause");
+  ui.layer.classList.toggle("result-mode", name === "result");
   Object.keys(ui.screens).forEach((screen) => {
     ui.screens[screen].hidden = screen !== name;
   });
@@ -557,7 +575,6 @@ function beginExpedition() {
   state.inventory = { wood: 0, food: 0, medical: 0 };
   state.foundSupplies = { wood: 0, food: 0, medical: 0 };
   supplies.forEach((item) => { item.collected = false; });
-  state.objective = "Gather supplies for the camp";
   state.nearHeatSource = true;
   state.feedback = "";
   state.feedbackUntil = 0;
@@ -570,7 +587,60 @@ function beginExpedition() {
   player.velocityY = 0;
   player.onIce = false;
   ui.hud.hidden = false;
+  ui.layer.classList.remove("pause-mode", "result-mode");
   ui.layer.hidden = true;
+}
+
+function finishExpedition(result, message) {
+  state.result = result;
+  keys.clear();
+  player.target = null;
+  player.velocityX = 0;
+  player.velocityY = 0;
+  document.querySelector("#result-title").textContent = result === "won" ? "The camp is ready." : "Lost to the whiteout.";
+  document.querySelector("#result-copy").textContent = message;
+  ui.hud.hidden = true;
+  ui.layer.hidden = false;
+  showMenuScreen("result");
+}
+
+function pauseExpedition() {
+  if (state.screen !== "playing") return;
+  keys.clear();
+  player.velocityX = 0;
+  player.velocityY = 0;
+  ui.layer.hidden = false;
+  showMenuScreen("pause");
+}
+
+function resumeExpedition() {
+  if (state.screen !== "pause") return;
+  state.screen = "playing";
+  ui.layer.hidden = true;
+  ui.layer.classList.remove("pause-mode");
+}
+
+function returnToTitle() {
+  ui.hud.hidden = true;
+  ui.layer.hidden = false;
+  showMenuScreen("title");
+}
+
+function updateSoundControls() {
+  const label = state.soundEnabled ? "Sound on" : "Sound off";
+  ["sound-button", "pause-sound"].forEach((id) => {
+    const button = document.querySelector(`#${id}`);
+    button.setAttribute("aria-pressed", String(state.soundEnabled));
+    button.innerHTML = `<span class="sound-icon" aria-hidden="true">${state.soundEnabled ? ")))" : "x"}</span> ${label}`;
+  });
+  const gameButton = document.querySelector("#game-sound-button");
+  gameButton.setAttribute("aria-pressed", String(state.soundEnabled));
+  gameButton.textContent = state.soundEnabled ? "SOUND ON" : "SOUND OFF";
+}
+
+function toggleSound() {
+  state.soundEnabled = !state.soundEnabled;
+  updateSoundControls();
 }
 
 document.querySelectorAll("[data-screen]").forEach((button) => {
@@ -591,17 +661,35 @@ document.querySelectorAll("[data-level]").forEach((button) => {
 document.querySelector("#play-button").addEventListener("click", beginExpedition);
 document.querySelector("#route-start").addEventListener("click", beginExpedition);
 document.querySelector("#guide-play").addEventListener("click", beginExpedition);
-document.querySelector("#sound-button").addEventListener("click", (event) => {
-  state.soundEnabled = !state.soundEnabled;
-  event.currentTarget.setAttribute("aria-pressed", String(state.soundEnabled));
-  event.currentTarget.innerHTML = `<span class="sound-icon" aria-hidden="true">${state.soundEnabled ? ")))" : "x"}</span> Sound ${state.soundEnabled ? "on" : "off"}`;
+document.querySelector("#sound-button").addEventListener("click", toggleSound);
+document.querySelector("#pause-sound").addEventListener("click", toggleSound);
+document.querySelector("#game-sound-button").addEventListener("click", () => {
+  toggleSound();
+  if (state.soundEnabled) playClick();
 });
+document.querySelector("#pause-button").addEventListener("click", pauseExpedition);
+document.querySelector("#restart-button").addEventListener("click", beginExpedition);
+document.querySelector("#pause-restart").addEventListener("click", beginExpedition);
+document.querySelector("#resume-button").addEventListener("click", resumeExpedition);
+document.querySelector("#result-retry").addEventListener("click", beginExpedition);
+document.querySelector("#result-menu").addEventListener("click", returnToTitle);
 ui.layer.addEventListener("click", (event) => {
   if (event.target.closest("button") && state.soundEnabled) playClick();
 });
 
 window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
+  if (event.code === "Space" && ["playing", "pause"].includes(state.screen)) {
+    event.preventDefault();
+    if (event.repeat) return;
+    if (state.screen === "playing") pauseExpedition();
+    else if (state.screen === "pause") resumeExpedition();
+    return;
+  }
+  if (key === "r" && !event.repeat && ["playing", "pause", "result"].includes(state.screen)) {
+    beginExpedition();
+    return;
+  }
   if (state.screen !== "playing") return;
   if (key === "e") {
     event.preventDefault();
@@ -637,6 +725,7 @@ function interactWithWorld() {
     state.inventory[supply.type] += 1;
     state.foundSupplies[supply.type] += 1;
     state.feedback = `${supplyNames[supply.type]} added to supplies.`;
+    playClick();
   } else if (Math.hypot(player.x - campfire.x, player.y - campfire.y) <= campfire.interactionRadius) {
     interactWithCampfire();
     return;
@@ -654,6 +743,7 @@ function interactWithCampfire() {
     state.heatLevel = Math.min(100, state.heatLevel + 24);
     campfire.active = true;
     state.feedback = "The fire catches. Heat restored.";
+    playClick();
   }
   state.feedbackUntil = scene.time + 3;
 }
