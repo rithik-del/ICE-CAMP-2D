@@ -200,7 +200,6 @@ document.querySelector("#sound-button").addEventListener("click", (event) => {
   state.soundEnabled = !state.soundEnabled;
   event.currentTarget.setAttribute("aria-pressed", String(state.soundEnabled));
   event.currentTarget.innerHTML = `<span class="sound-icon" aria-hidden="true">${state.soundEnabled ? ")))" : "x"}</span> Sound ${state.soundEnabled ? "on" : "off"}`;
-  if (state.soundEnabled) playClick();
 });
 ui.layer.addEventListener("click", (event) => {
   if (event.target.closest("button") && state.soundEnabled) playClick();
