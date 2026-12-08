@@ -75,13 +75,19 @@ function drawFrame(timestamp) {
   drawEnvironment();
   drawPlayer();
   drawSnow(delta);
+  drawColdVignette();
   requestAnimationFrame(drawFrame);
 }
 
 function updateSurvivalClock(delta) {
   if (state.screen !== "playing") return;
   state.remainingTime = Math.max(0, state.remainingTime - delta);
-  if (state.remainingTime === 0) state.screen = "expired";
+  state.bodyTemperature = Math.max(25, state.bodyTemperature - delta * 0.045);
+  if (state.bodyTemperature < 32.5) {
+    state.health = Math.max(0, state.health - delta * 0.9);
+    if (state.health === 0) state.screen = "lost";
+  }
+  if (state.remainingTime === 0 && state.screen === "playing") state.screen = "expired";
 }
 
 function updateHUD() {
@@ -212,6 +218,16 @@ function drawSnow(delta) {
   });
 }
 
+function drawColdVignette() {
+  const intensity = Math.max(0, Math.min(0.52, (35.5 - state.bodyTemperature) * 0.09));
+  if (!intensity) return;
+  const frost = context.createRadialGradient(640, 360, 250, 640, 360, 720);
+  frost.addColorStop(0, "rgba(120, 195, 220, 0)");
+  frost.addColorStop(1, `rgba(37, 89, 128, ${intensity})`);
+  context.fillStyle = frost;
+  context.fillRect(0, 0, scene.width, scene.height);
+}
+
 function updatePlayer(delta) {
   if (state.screen !== "playing") return;
   let x = Number(keys.has("d") || keys.has("arrowright")) - Number(keys.has("a") || keys.has("arrowleft"));
@@ -232,8 +248,9 @@ function updatePlayer(delta) {
   player.directionX = x;
   player.directionY = y;
   player.walkTime += delta * 11;
-  const nextX = player.x + x * player.speed * delta;
-  const nextY = player.y + y * player.speed * delta;
+  const coldPenalty = state.bodyTemperature < 34 ? 0.68 : state.bodyTemperature < 35.5 ? 0.84 : 1;
+  const nextX = player.x + x * player.speed * coldPenalty * delta;
+  const nextY = player.y + y * player.speed * coldPenalty * delta;
   if (canOccupy(nextX, player.y)) player.x = nextX;
   if (canOccupy(player.x, nextY)) player.y = nextY;
 }
