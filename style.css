@@ -101,6 +101,10 @@ canvas {
   background: linear-gradient(90deg, rgba(8, 25, 37, 0.9) 0%, rgba(10, 30, 42, 0.76) 42%, rgba(10, 30, 42, 0.08) 100%);
 }
 
+.menu-layer[hidden] {
+  display: none;
+}
+
 .menu-panel {
   width: min(440px, 100%);
   color: #f4fbfc;

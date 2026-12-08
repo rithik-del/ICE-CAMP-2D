@@ -12,6 +12,12 @@ const ui = {
   }
 };
 const state = { screen: "title", soundEnabled: true, selectedLevel: 0 };
+const player = { x: 640, y: 450, radius: 13, speed: 205, directionX: 0, directionY: 1, walkTime: 0, target: null };
+const keys = new Set();
+const cabinBounds = [
+  { x: 148, y: 325, width: 178, height: 83 },
+  { x: 1055, y: 360, width: 130, height: 59 }
+];
 let audioContext = null;
 const snow = Array.from({ length: 125 }, (_, index) => ({
   x: (index * 197 + 31) % scene.width,
@@ -33,7 +39,9 @@ function drawFrame(timestamp) {
   const delta = Math.min((timestamp - scene.lastFrame) / 1000 || 0, 0.05);
   scene.lastFrame = timestamp;
   scene.time += delta;
+  updatePlayer(delta);
   drawEnvironment();
+  drawPlayer();
   drawSnow(delta);
   requestAnimationFrame(drawFrame);
 }
@@ -149,6 +157,88 @@ function drawSnow(delta) {
   });
 }
 
+function updatePlayer(delta) {
+  if (state.screen !== "playing") return;
+  let x = Number(keys.has("d") || keys.has("arrowright")) - Number(keys.has("a") || keys.has("arrowleft"));
+  let y = Number(keys.has("s") || keys.has("arrowdown")) - Number(keys.has("w") || keys.has("arrowup"));
+  if (x === 0 && y === 0 && player.target) {
+    x = player.target.x - player.x;
+    y = player.target.y - player.y;
+    if (Math.hypot(x, y) < 7) {
+      player.target = null;
+      x = 0;
+      y = 0;
+    }
+  }
+  const magnitude = Math.hypot(x, y);
+  if (!magnitude) return;
+  x /= magnitude;
+  y /= magnitude;
+  player.directionX = x;
+  player.directionY = y;
+  player.walkTime += delta * 11;
+  const nextX = player.x + x * player.speed * delta;
+  const nextY = player.y + y * player.speed * delta;
+  if (canOccupy(nextX, player.y)) player.x = nextX;
+  if (canOccupy(player.x, nextY)) player.y = nextY;
+}
+
+function canOccupy(x, y) {
+  if (x < 32 + player.radius || x > scene.width - 32 - player.radius || y < 386 + player.radius || y > scene.height - 30 - player.radius) return false;
+  return !cabinBounds.some((bounds) => {
+    const nearestX = Math.max(bounds.x, Math.min(x, bounds.x + bounds.width));
+    const nearestY = Math.max(bounds.y, Math.min(y, bounds.y + bounds.height));
+    return Math.hypot(x - nearestX, y - nearestY) < player.radius;
+  });
+}
+
+function drawPlayer() {
+  const bob = Math.sin(player.walkTime) * (player.target || keys.size ? 1.8 : 0.35);
+  context.save();
+  context.translate(player.x, player.y + bob);
+  context.fillStyle = "rgba(54, 91, 103, 0.2)";
+  context.beginPath();
+  context.ellipse(0, 3, 17, 7, 0, 0, Math.PI * 2);
+  context.fill();
+  context.fillStyle = "#324b57";
+  context.fillRect(-8, -5, 6, 12 + Math.max(0, Math.sin(player.walkTime)) * 3);
+  context.fillRect(2, -5, 6, 12 + Math.max(0, Math.sin(player.walkTime + Math.PI)) * 3);
+  context.fillStyle = "#bd654e";
+  context.beginPath();
+  context.ellipse(0, -17, 12, 14, 0, 0, Math.PI * 2);
+  context.fill();
+  context.fillStyle = "#e9c398";
+  context.beginPath();
+  context.arc(0, -34, 8, 0, Math.PI * 2);
+  context.fill();
+  context.fillStyle = "#e4ece9";
+  context.beginPath();
+  context.arc(0, -37, 9, Math.PI, Math.PI * 2);
+  context.lineTo(9, -34);
+  context.lineTo(-9, -34);
+  context.closePath();
+  context.fill();
+  context.fillStyle = "#384e59";
+  context.beginPath();
+  context.arc(player.directionX >= 0 ? 3 : -3, -34, 1, 0, Math.PI * 2);
+  context.fill();
+  context.strokeStyle = "#efc783";
+  context.lineWidth = 5;
+  context.beginPath();
+  context.moveTo(-8, -22);
+  context.lineTo(7, -21);
+  context.stroke();
+  context.restore();
+
+  if (player.target && state.screen === "playing") {
+    context.strokeStyle = "rgba(255, 255, 255, 0.72)";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.arc(player.target.x, player.target.y, 8, 0, Math.PI * 2);
+    context.stroke();
+  }
+}
+
 function showMenuScreen(name) {
   state.screen = name;
   Object.keys(ui.screens).forEach((screen) => {
@@ -175,6 +265,9 @@ function playClick() {
 
 function beginExpedition() {
   state.screen = "playing";
+  player.x = 640;
+  player.y = 450;
+  player.target = null;
   ui.layer.hidden = true;
 }
 
@@ -203,6 +296,25 @@ document.querySelector("#sound-button").addEventListener("click", (event) => {
 });
 ui.layer.addEventListener("click", (event) => {
   if (event.target.closest("button") && state.soundEnabled) playClick();
+});
+
+window.addEventListener("keydown", (event) => {
+  const key = event.key.toLowerCase();
+  if (state.screen !== "playing") return;
+  if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) {
+    event.preventDefault();
+    keys.add(key);
+  }
+});
+window.addEventListener("keyup", (event) => keys.delete(event.key.toLowerCase()));
+window.addEventListener("blur", () => keys.clear());
+canvas.addEventListener("pointerdown", (event) => {
+  if (state.screen !== "playing" || event.button !== 0) return;
+  const bounds = canvas.getBoundingClientRect();
+  player.target = {
+    x: (event.clientX - bounds.left) * scene.width / bounds.width,
+    y: (event.clientY - bounds.top) * scene.height / bounds.height
+  };
 });
 
 window.addEventListener("resize", resizeCanvas);
