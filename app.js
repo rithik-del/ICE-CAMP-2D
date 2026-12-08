@@ -41,6 +41,7 @@ const state = {
   heatLevel: 72,
   health: 100,
   inventory: { wood: 0, food: 0, medical: 0 },
+  foundSupplies: { wood: 0, food: 0, medical: 0 },
   objective: "Gather supplies for the camp",
   nearHeatSource: false,
   feedback: "",
@@ -48,6 +49,19 @@ const state = {
 };
 const player = { x: 640, y: 450, radius: 13, speed: 205, directionX: 0, directionY: 1, walkTime: 0, target: null };
 const campfire = { x: 640, y: 520, warmthRadius: 142, interactionRadius: 112, active: true };
+const supplies = [
+  { type: "wood", x: 360, y: 455 },
+  { type: "wood", x: 915, y: 590 },
+  { type: "wood", x: 1015, y: 455 },
+  { type: "wood", x: 295, y: 575 },
+  { type: "food", x: 865, y: 445 },
+  { type: "food", x: 360, y: 625 },
+  { type: "food", x: 535, y: 610 },
+  { type: "medical", x: 785, y: 620 },
+  { type: "medical", x: 895, y: 490 }
+];
+const supplyTargets = { wood: 3, food: 2, medical: 1 };
+const supplyNames = { wood: "firewood", food: "rations", medical: "medical kit" };
 const keys = new Set();
 const cabinBounds = [
   { x: 148, y: 325, width: 178, height: 83 },
@@ -79,6 +93,7 @@ function drawFrame(timestamp) {
   updateHUD();
   drawEnvironment();
   drawPlayer();
+  drawInteractionPrompt();
   drawSnow(delta);
   drawColdVignette();
   requestAnimationFrame(drawFrame);
@@ -108,10 +123,16 @@ function updateSurvivalClock(delta) {
 function updateHUD() {
   const minutes = Math.floor(state.remainingTime / 60);
   const seconds = Math.floor(state.remainingTime % 60);
+  const collected = Object.values(state.foundSupplies).reduce((total, count) => total + count, 0);
+  const needed = Object.keys(supplyTargets)
+    .filter((type) => state.foundSupplies[type] < supplyTargets[type])
+    .map((type) => `${supplyTargets[type] - state.foundSupplies[type]} ${type}`);
+  const suppliesSecured = needed.length === 0;
   hud.route.textContent = `FIELD NOTE / ${routes[state.selectedLevel].name}`;
-  hud.objective.textContent = state.objective;
+  hud.objective.textContent = suppliesSecured ? "All essential supplies secured" : `Find ${needed.join(", ")} (${Math.min(6, collected)}/6)`;
   if (scene.time > state.feedbackUntil) state.feedback = "";
-  hud.hint.textContent = state.feedback || (state.nearHeatSource ? "The fire is warming you." : campfire.active ? "Return to the fire when cold." : "The fire is out. Find wood to relight it.");
+  const nearbySupply = findNearbySupply();
+  hud.hint.textContent = state.feedback || (nearbySupply ? `Press E to collect ${supplyNames[nearbySupply.type]}.` : state.nearHeatSource ? "The fire is warming you." : campfire.active ? "Return to the fire when cold." : "The fire is out. Find wood to relight it.");
   hud.timer.textContent = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
   hud.temperature.textContent = `${state.bodyTemperature.toFixed(1)} C`;
   hud.temperatureMeter.style.width = `${Math.max(0, Math.min(100, (state.bodyTemperature - 25) / 12 * 100))}%`;
@@ -164,6 +185,52 @@ function drawEnvironment() {
   drawIceRidge(818, 545, 330, 75);
   drawIceRidge(65, 607, 300, 58);
   drawCampfire();
+  supplies.forEach(drawSupply);
+}
+
+function drawSupply(item) {
+  if (item.collected) return;
+  const pulse = Math.sin(scene.time * 3 + item.x) * 1.5;
+  const colors = { wood: "#bc8151", food: "#8baa72", medical: "#a891c9" };
+  context.fillStyle = "rgba(54, 91, 103, 0.18)";
+  context.beginPath();
+  context.ellipse(item.x, item.y + 5, 17, 7, 0, 0, Math.PI * 2);
+  context.fill();
+  context.fillStyle = "rgba(255, 255, 255, 0.6)";
+  context.beginPath();
+  context.arc(item.x, item.y - 7, 17 + pulse, 0, Math.PI * 2);
+  context.fill();
+  context.fillStyle = colors[item.type];
+  context.beginPath();
+  context.roundRect(item.x - 12, item.y - 17, 24, 21, 4);
+  context.fill();
+  context.fillStyle = "#f4f4e9";
+  context.font = "bold 9px Consolas, monospace";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(item.type === "medical" ? "+" : item.type === "wood" ? "W" : "F", item.x, item.y - 6);
+  context.textAlign = "start";
+  context.textBaseline = "alphabetic";
+}
+
+function drawInteractionPrompt() {
+  if (state.screen !== "playing") return;
+  const supply = findNearbySupply();
+  const target = supply || (Math.hypot(player.x - campfire.x, player.y - campfire.y) <= campfire.interactionRadius ? campfire : null);
+  if (!target) return;
+  const x = target.x;
+  const y = target.y - (supply ? 31 : 50);
+  context.fillStyle = "rgba(12, 34, 46, 0.86)";
+  context.beginPath();
+  context.roundRect(x - 43, y - 11, 86, 21, 5);
+  context.fill();
+  context.fillStyle = "#f3d09a";
+  context.font = "9px Consolas, monospace";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(supply ? "E  COLLECT" : "E  STOKE FIRE", x, y);
+  context.textAlign = "start";
+  context.textBaseline = "alphabetic";
 }
 
 function drawCampfire() {
@@ -413,6 +480,8 @@ function beginExpedition() {
   state.heatLevel = 72;
   state.health = 100;
   state.inventory = { wood: 0, food: 0, medical: 0 };
+  state.foundSupplies = { wood: 0, food: 0, medical: 0 };
+  supplies.forEach((item) => { item.collected = false; });
   state.objective = "Gather supplies for the camp";
   state.nearHeatSource = true;
   state.feedback = "";
@@ -457,7 +526,7 @@ window.addEventListener("keydown", (event) => {
   if (state.screen !== "playing") return;
   if (key === "e") {
     event.preventDefault();
-    if (!event.repeat) interactWithCampfire();
+    if (!event.repeat) interactWithWorld();
     return;
   }
   if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) {
@@ -476,10 +545,30 @@ canvas.addEventListener("pointerdown", (event) => {
   };
 });
 
+function findNearbySupply() {
+  return supplies
+    .filter((item) => !item.collected && Math.hypot(player.x - item.x, player.y - item.y) <= 42)
+    .sort((first, second) => Math.hypot(player.x - first.x, player.y - first.y) - Math.hypot(player.x - second.x, player.y - second.y))[0] || null;
+}
+
+function interactWithWorld() {
+  const supply = findNearbySupply();
+  if (supply) {
+    supply.collected = true;
+    state.inventory[supply.type] += 1;
+    state.foundSupplies[supply.type] += 1;
+    state.feedback = `${supplyNames[supply.type]} added to supplies.`;
+  } else if (Math.hypot(player.x - campfire.x, player.y - campfire.y) <= campfire.interactionRadius) {
+    interactWithCampfire();
+    return;
+  } else {
+    state.feedback = "Move closer to a supply or the fire.";
+  }
+  state.feedbackUntil = scene.time + 3;
+}
+
 function interactWithCampfire() {
-  if (Math.hypot(player.x - campfire.x, player.y - campfire.y) > campfire.interactionRadius) {
-    state.feedback = "Get closer to the fire.";
-  } else if (state.inventory.wood < 1) {
+  if (state.inventory.wood < 1) {
     state.feedback = "Find firewood to stoke the campfire.";
   } else {
     state.inventory.wood -= 1;
