@@ -3,6 +3,16 @@
 const canvas = document.querySelector("#game");
 const context = canvas.getContext("2d");
 const scene = { width: 1280, height: 720, lastFrame: 0, time: 0 };
+const ui = {
+  layer: document.querySelector("#menu-layer"),
+  screens: {
+    title: document.querySelector("#title-screen"),
+    levels: document.querySelector("#levels-screen"),
+    instructions: document.querySelector("#instructions-screen")
+  }
+};
+const state = { screen: "title", soundEnabled: true, selectedLevel: 0 };
+let audioContext = null;
 const snow = Array.from({ length: 125 }, (_, index) => ({
   x: (index * 197 + 31) % scene.width,
   y: (index * 113 + 17) % scene.height,
@@ -138,6 +148,63 @@ function drawSnow(delta) {
     context.fill();
   });
 }
+
+function showMenuScreen(name) {
+  state.screen = name;
+  Object.keys(ui.screens).forEach((screen) => {
+    ui.screens[screen].hidden = screen !== name;
+  });
+}
+
+function playClick() {
+  if (!state.soundEnabled) return;
+  const AudioContextType = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextType) return;
+  if (!audioContext) audioContext = new AudioContextType();
+  const oscillator = audioContext.createOscillator();
+  const gain = audioContext.createGain();
+  oscillator.type = "sine";
+  oscillator.frequency.value = 560;
+  gain.gain.setValueAtTime(0.035, audioContext.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.07);
+  oscillator.connect(gain);
+  gain.connect(audioContext.destination);
+  oscillator.start();
+  oscillator.stop(audioContext.currentTime + 0.07);
+}
+
+function beginExpedition() {
+  state.screen = "playing";
+  ui.layer.hidden = true;
+}
+
+document.querySelectorAll("[data-screen]").forEach((button) => {
+  button.addEventListener("click", () => showMenuScreen(button.dataset.screen));
+});
+
+document.querySelectorAll("[data-level]").forEach((button) => {
+  button.addEventListener("click", () => {
+    state.selectedLevel = Number(button.dataset.level);
+    document.querySelectorAll("[data-level]").forEach((route) => {
+      const selected = route === button;
+      route.classList.toggle("is-selected", selected);
+      route.querySelector(".route-check").textContent = selected ? "SELECTED" : "SELECT";
+    });
+  });
+});
+
+document.querySelector("#play-button").addEventListener("click", beginExpedition);
+document.querySelector("#route-start").addEventListener("click", beginExpedition);
+document.querySelector("#guide-play").addEventListener("click", beginExpedition);
+document.querySelector("#sound-button").addEventListener("click", (event) => {
+  state.soundEnabled = !state.soundEnabled;
+  event.currentTarget.setAttribute("aria-pressed", String(state.soundEnabled));
+  event.currentTarget.innerHTML = `<span class="sound-icon" aria-hidden="true">${state.soundEnabled ? ")))" : "x"}</span> Sound ${state.soundEnabled ? "on" : "off"}`;
+  if (state.soundEnabled) playClick();
+});
+ui.layer.addEventListener("click", (event) => {
+  if (event.target.closest("button") && state.soundEnabled) playClick();
+});
 
 window.addEventListener("resize", resizeCanvas);
 resizeCanvas();

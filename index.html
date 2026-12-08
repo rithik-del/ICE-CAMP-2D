@@ -18,6 +18,50 @@
       </header>
       <section class="game-frame" aria-label="Ice Camp survival game">
         <canvas id="game" aria-label="Snowy survival game canvas"></canvas>
+        <div class="menu-layer" id="menu-layer">
+          <section class="menu-panel" id="title-screen" aria-labelledby="game-title">
+            <p class="eyebrow"><span></span> A FIELD SURVIVAL JOURNAL</p>
+            <h1 id="game-title">ICE<br><span>CAMP</span></h1>
+            <p class="menu-copy">The storm took your trail. Keep the fire alive, gather what you can, and make it through the long night.</p>
+            <div class="menu-actions">
+              <button class="button button-primary" id="play-button" type="button">Begin expedition <span aria-hidden="true">-&gt;</span></button>
+              <button class="button button-secondary" data-screen="levels" type="button">Choose a route</button>
+              <button class="button button-secondary" data-screen="instructions" type="button">Field guide</button>
+              <button class="sound-toggle" id="sound-button" type="button" aria-pressed="true"><span class="sound-icon" aria-hidden="true">)))</span> Sound on</button>
+            </div>
+            <p class="menu-footnote">WASD / ARROWS TO MOVE <span>·</span> E TO INTERACT</p>
+          </section>
+          <section class="menu-panel sub-screen" id="levels-screen" aria-labelledby="levels-title" hidden>
+            <p class="eyebrow"><span></span> CHOOSE YOUR EXPEDITION</p>
+            <h2 id="levels-title">Pick a route.</h2>
+            <div class="route-list">
+              <button class="route-card is-selected" data-level="0" type="button">
+                <span class="route-number">01</span><span><strong>First Light</strong><small>A quiet start. Learn the camp.</small></span><span class="route-check">SELECTED</span>
+              </button>
+              <button class="route-card" data-level="1" type="button">
+                <span class="route-number">02</span><span><strong>Blue Hour</strong><small>Longer night, thinner supplies.</small></span><span class="route-check">SELECT</span>
+              </button>
+              <button class="route-card" data-level="2" type="button">
+                <span class="route-number">03</span><span><strong>Whiteout</strong><small>Fast winds. No room for mistakes.</small></span><span class="route-check">SELECT</span>
+              </button>
+            </div>
+            <div class="screen-actions"><button class="button button-primary" id="route-start" type="button">Start this route <span aria-hidden="true">-&gt;</span></button><button class="text-button" data-screen="title" type="button">Back</button></div>
+          </section>
+          <section class="menu-panel sub-screen" id="instructions-screen" aria-labelledby="guide-title" hidden>
+            <p class="eyebrow"><span></span> BEFORE YOU HEAD OUT</p>
+            <h2 id="guide-title">Field guide.</h2>
+            <p class="guide-copy">The cold is always working against you. Stay close to a fire when your body temperature drops, and keep moving to search for what the camp needs.</p>
+            <div class="guide-controls">
+              <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <b>Move</b></span>
+              <span><kbd>ARROWS</kbd> <b>Move</b></span>
+              <span><kbd>E</kbd> <b>Interact / stoke fire</b></span>
+              <span><kbd>SPACE</kbd> <b>Pause / resume</b></span>
+              <span><kbd>R</kbd> <b>Restart expedition</b></span>
+              <span><kbd>MOUSE</kbd> <b>Choose a direction</b></span>
+            </div>
+            <div class="screen-actions"><button class="button button-primary" id="guide-play" type="button">I'm ready <span aria-hidden="true">-&gt;</span></button><button class="text-button" data-screen="title" type="button">Back</button></div>
+          </section>
+        </div>
       </section>
       <footer class="footer">
         <span>THE WHITEOUT IS CLOSING IN</span>
