@@ -44,11 +44,18 @@ const state = {
   foundSupplies: { wood: 0, food: 0, medical: 0 },
   objective: "Gather supplies for the camp",
   nearHeatSource: false,
+  inWind: false,
   feedback: "",
   feedbackUntil: 0
 };
-const player = { x: 640, y: 450, radius: 13, speed: 205, directionX: 0, directionY: 1, walkTime: 0, target: null };
+const player = { x: 640, y: 450, radius: 13, speed: 205, directionX: 0, directionY: 1, walkTime: 0, target: null, velocityX: 0, velocityY: 0, onIce: false };
 const campfire = { x: 640, y: 520, warmthRadius: 142, interactionRadius: 112, active: true };
+const hazards = [
+  { type: "ice", x: 460, y: 565, radiusX: 58, radiusY: 28, label: "THIN ICE" },
+  { type: "ice", x: 990, y: 535, radiusX: 52, radiusY: 23, label: "THIN ICE" },
+  { type: "wind", x: 155, y: 620, radiusX: 82, radiusY: 46, label: "WIND CUT" },
+  { type: "wind", x: 1120, y: 610, radiusX: 86, radiusY: 50, label: "WIND CUT" }
+];
 const supplies = [
   { type: "wood", x: 360, y: 455 },
   { type: "wood", x: 915, y: 590 },
@@ -111,7 +118,7 @@ function updateSurvivalClock(delta) {
   if (state.nearHeatSource) {
     state.bodyTemperature = Math.min(37, state.bodyTemperature + delta * 0.075);
   } else {
-    state.bodyTemperature = Math.max(25, state.bodyTemperature - delta * 0.045);
+    state.bodyTemperature = Math.max(25, state.bodyTemperature - delta * (state.inWind ? 0.12 : 0.045));
   }
   if (state.bodyTemperature < 32.5) {
     state.health = Math.max(0, state.health - delta * 0.9);
@@ -132,7 +139,8 @@ function updateHUD() {
   hud.objective.textContent = suppliesSecured ? "All essential supplies secured" : `Find ${needed.join(", ")} (${Math.min(6, collected)}/6)`;
   if (scene.time > state.feedbackUntil) state.feedback = "";
   const nearbySupply = findNearbySupply();
-  hud.hint.textContent = state.feedback || (nearbySupply ? `Press E to collect ${supplyNames[nearbySupply.type]}.` : state.nearHeatSource ? "The fire is warming you." : campfire.active ? "Return to the fire when cold." : "The fire is out. Find wood to relight it.");
+  const hazardHint = state.inWind ? "Cutting wind. Move out of the gust." : player.onIce ? "Slippery ice. Ease your steps." : state.nearHeatSource ? "The fire is warming you." : campfire.active ? "Return to the fire when cold." : "The fire is out. Find wood to relight it.";
+  hud.hint.textContent = state.feedback || (nearbySupply ? `Press E to collect ${supplyNames[nearbySupply.type]}.` : hazardHint);
   hud.timer.textContent = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
   hud.temperature.textContent = `${state.bodyTemperature.toFixed(1)} C`;
   hud.temperatureMeter.style.width = `${Math.max(0, Math.min(100, (state.bodyTemperature - 25) / 12 * 100))}%`;
@@ -179,6 +187,7 @@ function drawEnvironment() {
   context.ellipse(630, 448, 560, 192, 0, 0, Math.PI * 2);
   context.fill();
 
+  drawHazards();
   drawCabin(134, 282, 1);
   drawCabin(1045, 328, 0.72);
   drawIceRidge(410, 486, 250, 58);
@@ -186,6 +195,56 @@ function drawEnvironment() {
   drawIceRidge(65, 607, 300, 58);
   drawCampfire();
   supplies.forEach(drawSupply);
+}
+
+function drawHazards() {
+  hazards.forEach((hazard, index) => {
+    context.save();
+    context.translate(hazard.x, hazard.y);
+    context.scale(hazard.radiusX, hazard.radiusY);
+    context.fillStyle = hazard.type === "ice" ? "rgba(77, 156, 190, 0.3)" : "rgba(153, 211, 224, 0.15)";
+    context.beginPath();
+    context.ellipse(0, 0, 1, 1, 0, 0, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = hazard.type === "ice" ? "rgba(240, 251, 255, 0.72)" : "rgba(222, 245, 249, 0.42)";
+    context.lineWidth = 2 / hazard.radiusX;
+    context.setLineDash(hazard.type === "ice" ? [] : [0.06, 0.05]);
+    context.stroke();
+    if (hazard.type === "ice") {
+      context.strokeStyle = "rgba(243, 252, 255, 0.72)";
+      context.lineWidth = 1.6 / hazard.radiusX;
+      context.beginPath();
+      context.moveTo(-0.4, -0.15);
+      context.lineTo(-0.08, 0.02);
+      context.lineTo(0.13, -0.28);
+      context.moveTo(-0.08, 0.02);
+      context.lineTo(0.22, 0.22);
+      context.stroke();
+    } else {
+      for (let gust = 0; gust < 3; gust += 1) {
+        const offset = Math.sin(scene.time * 2.4 + index + gust) * 0.25;
+        context.beginPath();
+        context.moveTo(-0.62, -0.4 + gust * 0.35);
+        context.quadraticCurveTo(offset, -0.44 + gust * 0.35, 0.6, -0.4 + gust * 0.35);
+        context.stroke();
+      }
+    }
+    context.restore();
+    context.fillStyle = "rgba(64, 112, 132, 0.7)";
+    context.font = "8px Consolas, monospace";
+    context.textAlign = "center";
+    context.fillText(hazard.label, hazard.x, hazard.y + hazard.radiusY + 13);
+    context.textAlign = "start";
+  });
+}
+
+function isInsideHazard(x, y, type) {
+  return hazards.some((hazard) => {
+    if (type && hazard.type !== type) return false;
+    const horizontal = (x - hazard.x) / hazard.radiusX;
+    const vertical = (y - hazard.y) / hazard.radiusY;
+    return horizontal * horizontal + vertical * vertical <= 1;
+  });
 }
 
 function drawSupply(item) {
@@ -369,6 +428,7 @@ function updatePlayer(delta) {
   if (state.screen !== "playing") return;
   let x = Number(keys.has("d") || keys.has("arrowright")) - Number(keys.has("a") || keys.has("arrowleft"));
   let y = Number(keys.has("s") || keys.has("arrowdown")) - Number(keys.has("w") || keys.has("arrowup"));
+  if (x !== 0 || y !== 0) player.target = null;
   if (x === 0 && y === 0 && player.target) {
     x = player.target.x - player.x;
     y = player.target.y - player.y;
@@ -378,18 +438,33 @@ function updatePlayer(delta) {
       y = 0;
     }
   }
+  player.onIce = isInsideHazard(player.x, player.y, "ice");
   const magnitude = Math.hypot(x, y);
-  if (!magnitude) return;
-  x /= magnitude;
-  y /= magnitude;
-  player.directionX = x;
-  player.directionY = y;
-  player.walkTime += delta * 11;
+  if (magnitude) {
+    x /= magnitude;
+    y /= magnitude;
+    player.directionX = x;
+    player.directionY = y;
+  }
   const coldPenalty = state.bodyTemperature < 34 ? 0.68 : state.bodyTemperature < 35.5 ? 0.84 : 1;
-  const nextX = player.x + x * player.speed * coldPenalty * delta;
-  const nextY = player.y + y * player.speed * coldPenalty * delta;
+  const icePenalty = player.onIce ? 0.78 : 1;
+  const traction = player.onIce ? 3.2 : 16;
+  const response = Math.min(1, traction * delta);
+  player.velocityX += (x * player.speed * coldPenalty * icePenalty - player.velocityX) * response;
+  player.velocityY += (y * player.speed * coldPenalty * icePenalty - player.velocityY) * response;
+  if (!magnitude) {
+    const friction = Math.exp(-(player.onIce ? 2.2 : 18) * delta);
+    player.velocityX *= friction;
+    player.velocityY *= friction;
+  }
+  const nextX = player.x + player.velocityX * delta;
+  const nextY = player.y + player.velocityY * delta;
   if (canOccupy(nextX, player.y)) player.x = nextX;
+  else player.velocityX = 0;
   if (canOccupy(player.x, nextY)) player.y = nextY;
+  else player.velocityY = 0;
+  player.walkTime += Math.hypot(player.velocityX, player.velocityY) * delta * 0.055;
+  state.inWind = isInsideHazard(player.x, player.y, "wind");
 }
 
 function canOccupy(x, y) {
@@ -486,10 +561,14 @@ function beginExpedition() {
   state.nearHeatSource = true;
   state.feedback = "";
   state.feedbackUntil = 0;
+  state.inWind = false;
   campfire.active = true;
   player.x = 640;
   player.y = 450;
   player.target = null;
+  player.velocityX = 0;
+  player.velocityY = 0;
+  player.onIce = false;
   ui.hud.hidden = false;
   ui.layer.hidden = true;
 }
