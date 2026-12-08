@@ -20,6 +20,7 @@ const routes = [
 const hud = {
   route: document.querySelector("#route-label"),
   objective: document.querySelector("#objective-label"),
+  hint: document.querySelector("#objective-hint"),
   timer: document.querySelector("#timer-label"),
   temperature: document.querySelector("#temperature-label"),
   temperatureStatus: document.querySelector("#temperature-status"),
@@ -40,9 +41,13 @@ const state = {
   heatLevel: 72,
   health: 100,
   inventory: { wood: 0, food: 0, medical: 0 },
-  objective: "Gather supplies for the camp"
+  objective: "Gather supplies for the camp",
+  nearHeatSource: false,
+  feedback: "",
+  feedbackUntil: 0
 };
 const player = { x: 640, y: 450, radius: 13, speed: 205, directionX: 0, directionY: 1, walkTime: 0, target: null };
+const campfire = { x: 640, y: 520, warmthRadius: 142, interactionRadius: 112, active: true };
 const keys = new Set();
 const cabinBounds = [
   { x: 148, y: 325, width: 178, height: 83 },
@@ -82,7 +87,17 @@ function drawFrame(timestamp) {
 function updateSurvivalClock(delta) {
   if (state.screen !== "playing") return;
   state.remainingTime = Math.max(0, state.remainingTime - delta);
-  state.bodyTemperature = Math.max(25, state.bodyTemperature - delta * 0.045);
+  if (campfire.active) {
+    state.heatLevel = Math.max(0, state.heatLevel - delta * 0.18);
+    if (state.heatLevel === 0) campfire.active = false;
+  }
+  const fireDistance = Math.hypot(player.x - campfire.x, player.y - campfire.y);
+  state.nearHeatSource = campfire.active && fireDistance <= campfire.warmthRadius;
+  if (state.nearHeatSource) {
+    state.bodyTemperature = Math.min(37, state.bodyTemperature + delta * 0.075);
+  } else {
+    state.bodyTemperature = Math.max(25, state.bodyTemperature - delta * 0.045);
+  }
   if (state.bodyTemperature < 32.5) {
     state.health = Math.max(0, state.health - delta * 0.9);
     if (state.health === 0) state.screen = "lost";
@@ -95,6 +110,8 @@ function updateHUD() {
   const seconds = Math.floor(state.remainingTime % 60);
   hud.route.textContent = `FIELD NOTE / ${routes[state.selectedLevel].name}`;
   hud.objective.textContent = state.objective;
+  if (scene.time > state.feedbackUntil) state.feedback = "";
+  hud.hint.textContent = state.feedback || (state.nearHeatSource ? "The fire is warming you." : campfire.active ? "Return to the fire when cold." : "The fire is out. Find wood to relight it.");
   hud.timer.textContent = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
   hud.temperature.textContent = `${state.bodyTemperature.toFixed(1)} C`;
   hud.temperatureMeter.style.width = `${Math.max(0, Math.min(100, (state.bodyTemperature - 25) / 12 * 100))}%`;
@@ -146,6 +163,59 @@ function drawEnvironment() {
   drawIceRidge(410, 486, 250, 58);
   drawIceRidge(818, 545, 330, 75);
   drawIceRidge(65, 607, 300, 58);
+  drawCampfire();
+}
+
+function drawCampfire() {
+  const flicker = Math.sin(scene.time * 12) * 2.5;
+  const glow = context.createRadialGradient(campfire.x, campfire.y - 17, 7, campfire.x, campfire.y - 17, 120);
+  glow.addColorStop(0, campfire.active ? "rgba(255, 176, 76, 0.42)" : "rgba(255, 176, 76, 0.05)");
+  glow.addColorStop(1, "rgba(255, 176, 76, 0)");
+  context.fillStyle = glow;
+  context.fillRect(campfire.x - 125, campfire.y - 142, 250, 250);
+  context.fillStyle = "#71838a";
+  for (let index = 0; index < 8; index += 1) {
+    const angle = index * Math.PI / 4;
+    context.beginPath();
+    context.ellipse(campfire.x + Math.cos(angle) * 27, campfire.y + Math.sin(angle) * 12, 8, 5, angle, 0, Math.PI * 2);
+    context.fill();
+  }
+  context.strokeStyle = "#695448";
+  context.lineWidth = 9;
+  context.lineCap = "round";
+  context.beginPath();
+  context.moveTo(campfire.x - 20, campfire.y - 8);
+  context.lineTo(campfire.x + 19, campfire.y + 7);
+  context.moveTo(campfire.x + 19, campfire.y - 8);
+  context.lineTo(campfire.x - 18, campfire.y + 7);
+  context.stroke();
+  if (campfire.active) {
+    context.fillStyle = "rgba(255, 140, 62, 0.28)";
+    context.beginPath();
+    context.ellipse(campfire.x, campfire.y - 24, 21 + flicker, 11, 0, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = "#ed8d49";
+    context.beginPath();
+    context.moveTo(campfire.x - 14, campfire.y - 8);
+    context.quadraticCurveTo(campfire.x - 19, campfire.y - 34 - flicker, campfire.x - 3, campfire.y - 42 - flicker);
+    context.quadraticCurveTo(campfire.x - 3, campfire.y - 27, campfire.x + 5, campfire.y - 23);
+    context.quadraticCurveTo(campfire.x + 12, campfire.y - 47 + flicker, campfire.x + 18, campfire.y - 31);
+    context.quadraticCurveTo(campfire.x + 23, campfire.y - 13, campfire.x + 13, campfire.y - 8);
+    context.closePath();
+    context.fill();
+    context.fillStyle = "#ffd17c";
+    context.beginPath();
+    context.moveTo(campfire.x - 6, campfire.y - 8);
+    context.quadraticCurveTo(campfire.x - 7, campfire.y - 27, campfire.x + 2, campfire.y - 31 - flicker);
+    context.quadraticCurveTo(campfire.x + 1, campfire.y - 18, campfire.x + 9, campfire.y - 8);
+    context.closePath();
+    context.fill();
+  } else {
+    context.fillStyle = "#e7854d";
+    context.beginPath();
+    context.ellipse(campfire.x, campfire.y - 7, 9, 4, 0, 0, Math.PI * 2);
+    context.fill();
+  }
 }
 
 function drawCabin(x, y, scale) {
@@ -257,6 +327,7 @@ function updatePlayer(delta) {
 
 function canOccupy(x, y) {
   if (x < 32 + player.radius || x > scene.width - 32 - player.radius || y < 386 + player.radius || y > scene.height - 30 - player.radius) return false;
+  if (Math.hypot(x - campfire.x, y - campfire.y) < player.radius + 22) return false;
   return !cabinBounds.some((bounds) => {
     const nearestX = Math.max(bounds.x, Math.min(x, bounds.x + bounds.width));
     const nearestY = Math.max(bounds.y, Math.min(y, bounds.y + bounds.height));
@@ -343,6 +414,10 @@ function beginExpedition() {
   state.health = 100;
   state.inventory = { wood: 0, food: 0, medical: 0 };
   state.objective = "Gather supplies for the camp";
+  state.nearHeatSource = true;
+  state.feedback = "";
+  state.feedbackUntil = 0;
+  campfire.active = true;
   player.x = 640;
   player.y = 450;
   player.target = null;
@@ -380,6 +455,11 @@ ui.layer.addEventListener("click", (event) => {
 window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
   if (state.screen !== "playing") return;
+  if (key === "e") {
+    event.preventDefault();
+    if (!event.repeat) interactWithCampfire();
+    return;
+  }
   if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) {
     event.preventDefault();
     keys.add(key);
@@ -395,6 +475,20 @@ canvas.addEventListener("pointerdown", (event) => {
     y: (event.clientY - bounds.top) * scene.height / bounds.height
   };
 });
+
+function interactWithCampfire() {
+  if (Math.hypot(player.x - campfire.x, player.y - campfire.y) > campfire.interactionRadius) {
+    state.feedback = "Get closer to the fire.";
+  } else if (state.inventory.wood < 1) {
+    state.feedback = "Find firewood to stoke the campfire.";
+  } else {
+    state.inventory.wood -= 1;
+    state.heatLevel = Math.min(100, state.heatLevel + 24);
+    campfire.active = true;
+    state.feedback = "The fire catches. Heat restored.";
+  }
+  state.feedbackUntil = scene.time + 3;
+}
 
 window.addEventListener("resize", resizeCanvas);
 resizeCanvas();
