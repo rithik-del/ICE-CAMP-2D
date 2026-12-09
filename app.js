@@ -24,6 +24,7 @@ const hud = {
   objective: document.querySelector("#objective-label"),
   hint: document.querySelector("#objective-hint"),
   timer: document.querySelector("#timer-label"),
+  weather: document.querySelector("#weather-label"),
   temperature: document.querySelector("#temperature-label"),
   temperatureStatus: document.querySelector("#temperature-status"),
   temperatureMeter: document.querySelector("#temperature-meter"),
@@ -177,7 +178,8 @@ function updateSurvivalClock(delta) {
   );
   state.nearHeatSource = (campfire.active && fireDistance <= campfire.warmthRadius) || secondaryHeat;
   if (state.nearHeatSource) {
-    state.bodyTemperature = Math.min(37, state.bodyTemperature + delta * 0.075);
+    const recovery = state.selectedLevel === 1 ? 0.095 : 0.075;
+    state.bodyTemperature = Math.min(37, state.bodyTemperature + delta * recovery);
   } else {
     const weatherLoss = state.selectedLevel === 1 ? state.weather.temperatureOffset : 0;
     state.bodyTemperature = Math.max(25, state.bodyTemperature - delta * (
@@ -227,6 +229,8 @@ function updateHUD() {
     || (state.inWind ? "Cutting wind. Move out of the gust." : player.onIce ? "Slippery ice. Ease your steps." : state.nearHeatSource ? "The fire is warming you." : campfire.active ? "Return to the fire when cold." : "The fire is out. Find wood to relight it.");
   hud.hint.textContent = state.feedback || (nearbySupply ? `Press E to collect ${supplyNames[nearbySupply.type]}.` : hazardHint);
   hud.timer.textContent = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+  const weatherName = state.weather.wind >= 0.95 ? "FREEZING GALES" : state.weather.wind >= 0.65 ? "STRONG WIND" : "LIGHT SNOW";
+  hud.weather.textContent = `WEATHER / ${weatherName}`;
   hud.temperature.textContent = `${state.bodyTemperature.toFixed(1)} C`;
   hud.temperatureMeter.style.width = `${Math.max(0, Math.min(100, (state.bodyTemperature - 25) / 12 * 100))}%`;
   hud.temperatureStatus.textContent = state.bodyTemperature <= 32 ? "DANGER" : state.bodyTemperature <= 34 ? "COLD" : "STABLE";
