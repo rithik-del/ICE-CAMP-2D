@@ -168,6 +168,9 @@ function updateSurvivalClock(delta) {
   if (state.bodyTemperature < levelData[state.selectedLevel].coldLimit) {
     state.health = Math.max(0, state.health - delta * 0.9);
   }
+  if (state.inWind && state.selectedLevel >= 1) {
+    state.health = Math.max(0, state.health - delta * (0.65 * levelData[state.selectedLevel].hazardMultiplier));
+  }
   if (state.health === 0 || state.bodyTemperature <= 25) {
     finishExpedition("lost", "The cold became too much before you could secure the camp.");
     return;
@@ -196,7 +199,8 @@ function updateHUD() {
   }
   if (scene.time > state.feedbackUntil) state.feedback = "";
   const nearbySupply = findNearbySupply();
-  const hazardHint = state.inWind ? "Cutting wind. Move out of the gust." : player.onIce ? "Slippery ice. Ease your steps." : state.nearHeatSource ? "The fire is warming you." : campfire.active ? "Return to the fire when cold." : "The fire is out. Find wood to relight it.";
+  const hazardHint = state.hazardWarning
+    || (state.inWind ? "Cutting wind. Move out of the gust." : player.onIce ? "Slippery ice. Ease your steps." : state.nearHeatSource ? "The fire is warming you." : campfire.active ? "Return to the fire when cold." : "The fire is out. Find wood to relight it.");
   hud.hint.textContent = state.feedback || (nearbySupply ? `Press E to collect ${supplyNames[nearbySupply.type]}.` : hazardHint);
   hud.timer.textContent = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
   hud.temperature.textContent = `${state.bodyTemperature.toFixed(1)} C`;
@@ -306,6 +310,35 @@ function isInsideHazard(x, y, type) {
     const vertical = (y - hazard.y) / hazard.radiusY;
     return horizontal * horizontal + vertical * vertical <= 1;
   });
+}
+
+function updateDynamicHazards() {
+  const multiplier = levelData[state.selectedLevel].hazardMultiplier;
+  hazards.forEach((hazard, index) => {
+    if (state.selectedLevel === 0) {
+      hazard.x = hazard.baseX;
+      hazard.y = hazard.baseY;
+      hazard.radiusX = hazard.baseRadiusX;
+      hazard.radiusY = hazard.baseRadiusY;
+      return;
+    }
+    if (hazard.type === "wind") {
+      const drift = Math.sin(scene.time * (0.62 + index * 0.05) + index * 1.7) * 52 * multiplier;
+      hazard.x = hazard.baseX + drift;
+      hazard.y = hazard.baseY + Math.cos(scene.time * 0.48 + index) * 18;
+    } else {
+      hazard.x = hazard.baseX + Math.sin(scene.time * 0.38 + index) * 34 * multiplier;
+      hazard.y = hazard.baseY + Math.cos(scene.time * 0.31 + index) * 10;
+    }
+    hazard.radiusX = hazard.baseRadiusX * (hazard.type === "wind" ? multiplier : 1 + (multiplier - 1) * 0.35);
+    hazard.radiusY = hazard.baseRadiusY * (1 + (multiplier - 1) * 0.25);
+  });
+  const danger = hazards.find((hazard) => {
+    const distanceX = (player.x - hazard.x) / (hazard.radiusX + 55);
+    const distanceY = (player.y - hazard.y) / (hazard.radiusY + 55);
+    return distanceX * distanceX + distanceY * distanceY < 1;
+  });
+  state.hazardWarning = danger ? `WARNING / ${danger.label} ZONE MOVING` : "";
 }
 
 function drawSupply(item) {
