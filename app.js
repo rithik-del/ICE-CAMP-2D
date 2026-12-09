@@ -675,6 +675,19 @@ function finishExpedition(result, message) {
   player.velocityY = 0;
   document.querySelector("#result-title").textContent = result === "won" ? "The camp is ready." : "Lost to the whiteout.";
   document.querySelector("#result-copy").textContent = message;
+  const foundCount = Object.values(state.foundSupplies).reduce((total, count) => total + count, 0);
+  const neededCount = Object.values(levelData[state.selectedLevel].targets).reduce((total, count) => total + count, 0);
+  const minutes = Math.floor(state.survivalTime / 60);
+  const seconds = Math.floor(state.survivalTime % 60);
+  const healthBonus = Math.round(state.health * 4);
+  const score = result === "won"
+    ? 1000 + foundCount * 100 + Math.round(state.remainingTime) * 3 + healthBonus
+    : foundCount * 75 + Math.round(state.survivalTime) * 2;
+  document.querySelector("#score-label").textContent = String(score);
+  document.querySelector("#supplies-label").textContent = `${foundCount} / ${neededCount}`;
+  document.querySelector("#survival-label").textContent = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+  const nextButton = document.querySelector("#result-next");
+  nextButton.hidden = result !== "won" || state.selectedLevel >= routes.length - 1;
   ui.hud.hidden = true;
   ui.layer.hidden = false;
   showMenuScreen("result");
@@ -749,6 +762,12 @@ document.querySelector("#pause-restart").addEventListener("click", beginExpediti
 document.querySelector("#resume-button").addEventListener("click", resumeExpedition);
 document.querySelector("#result-retry").addEventListener("click", beginExpedition);
 document.querySelector("#result-menu").addEventListener("click", returnToTitle);
+document.querySelector("#result-next").addEventListener("click", () => {
+  if (state.selectedLevel < routes.length - 1) {
+    state.selectedLevel += 1;
+    beginExpedition();
+  }
+});
 document.querySelector("#tutorial-next").addEventListener("click", advanceTutorial);
 document.querySelector("#tutorial-skip").addEventListener("click", finishTutorial);
 ui.layer.addEventListener("click", (event) => {

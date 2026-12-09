@@ -527,6 +527,34 @@ canvas {
   margin-top: 17px;
 }
 
+.completion-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(80px, 1fr));
+  max-width: 390px;
+  gap: 8px;
+  margin: 10px 0 18px;
+}
+
+.completion-stats span {
+  display: grid;
+  gap: 5px;
+  border: 1px solid rgba(220, 241, 245, 0.16);
+  border-radius: 5px;
+  padding: 9px;
+  background: rgba(230, 244, 246, 0.06);
+}
+
+.completion-stats small {
+  color: #9dbbc2;
+  font: 8px Consolas, monospace;
+  letter-spacing: 0.12em;
+}
+
+.completion-stats strong {
+  color: #f1c98a;
+  font: 16px Consolas, monospace;
+}
+
 .text-button {
   border: 0;
   background: transparent;

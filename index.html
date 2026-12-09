@@ -85,7 +85,16 @@
             <p class="eyebrow"><span></span> EXPEDITION REPORT</p>
             <h2 id="result-title">The camp is ready.</h2>
             <p class="guide-copy" id="result-copy">You brought the essential supplies home before the storm closed in.</p>
-            <div class="screen-actions"><button class="button button-primary" id="result-retry" type="button">Play this route again <span aria-hidden="true">-&gt;</span></button><button class="text-button" id="result-menu" type="button">Main menu</button></div>
+            <div class="completion-stats" id="completion-stats">
+              <span><small>SCORE</small><strong id="score-label">0</strong></span>
+              <span><small>SUPPLIES</small><strong id="supplies-label">0 / 0</strong></span>
+              <span><small>SURVIVAL</small><strong id="survival-label">00:00</strong></span>
+            </div>
+            <div class="screen-actions">
+              <button class="button button-primary" id="result-next" type="button">Next level <span aria-hidden="true">-&gt;</span></button>
+              <button class="button button-secondary" id="result-retry" type="button">Restart</button>
+              <button class="text-button" id="result-menu" type="button">Main menu</button>
+            </div>
           </section>
         </div>
         <aside class="game-hud" id="game-hud" aria-label="Survival status" hidden>
