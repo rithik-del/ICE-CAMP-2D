@@ -495,6 +495,16 @@ canvas {
   background: rgba(231, 189, 126, 0.13);
 }
 
+.route-card.is-locked {
+  filter: grayscale(0.75);
+  opacity: 0.58;
+  cursor: not-allowed;
+}
+
+.route-card.is-completed {
+  border-color: rgba(143, 215, 183, 0.72);
+}
+
 .route-number,
 .route-check {
   color: #e6bd81;

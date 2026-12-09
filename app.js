@@ -809,6 +809,7 @@ function finishExpedition(result, message) {
   if (result === "won") {
     if (state.selectedLevel === 0) state.progress.level1Completed = true;
     if (state.selectedLevel === 1) state.progress.level2Completed = true;
+    saveProgress();
   }
   keys.clear();
   player.target = null;
@@ -878,6 +879,40 @@ function toggleSound() {
   updateSoundControls();
 }
 
+function loadProgress() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("iceCampProgress"));
+    if (saved && typeof saved === "object") {
+      state.progress.level1Completed = Boolean(saved.level1Completed);
+      state.progress.level2Completed = Boolean(saved.level2Completed);
+    }
+  } catch (error) {
+    state.progress.level1Completed = false;
+    state.progress.level2Completed = false;
+  }
+  updateLevelSelection();
+}
+
+function saveProgress() {
+  try {
+    localStorage.setItem("iceCampProgress", JSON.stringify(state.progress));
+  } catch (error) {
+    state.feedback = "Progress could not be saved in this browser.";
+  }
+}
+
+function updateLevelSelection() {
+  document.querySelectorAll("[data-level]").forEach((button) => {
+    const level = Number(button.dataset.level);
+    const unlocked = level === 0 || (level === 1 && state.progress.level1Completed);
+    const completed = level === 0 ? state.progress.level1Completed : state.progress.level2Completed;
+    button.classList.toggle("is-locked", !unlocked);
+    button.classList.toggle("is-completed", completed);
+    button.setAttribute("aria-disabled", String(!unlocked));
+    button.querySelector(".route-check").textContent = !unlocked ? "LOCKED" : completed ? "COMPLETED" : "UNLOCKED";
+  });
+}
+
 function configureSupplyLayout() {
   supplies.forEach((item) => {
     item.x = item.baseX;
@@ -903,7 +938,13 @@ document.querySelectorAll("[data-screen]").forEach((button) => {
 
 document.querySelectorAll("[data-level]").forEach((button) => {
   button.addEventListener("click", () => {
-    state.selectedLevel = Number(button.dataset.level);
+    const level = Number(button.dataset.level);
+    if (level === 1 && !state.progress.level1Completed) {
+      state.feedback = "Complete Survival Training to unlock Frozen Hazards.";
+      state.feedbackUntil = scene.time + 3;
+      return;
+    }
+    state.selectedLevel = level;
     document.querySelectorAll("[data-level]").forEach((route) => {
       const selected = route === button;
       route.classList.toggle("is-selected", selected);
@@ -913,7 +954,14 @@ document.querySelectorAll("[data-level]").forEach((button) => {
 });
 
 document.querySelector("#play-button").addEventListener("click", beginExpedition);
-document.querySelector("#route-start").addEventListener("click", beginExpedition);
+document.querySelector("#route-start").addEventListener("click", () => {
+  if (state.selectedLevel === 1 && !state.progress.level1Completed) {
+    showMenuScreen("levels");
+    state.feedback = "Frozen Hazards is locked.";
+    return;
+  }
+  beginExpedition();
+});
 document.querySelector("#guide-play").addEventListener("click", beginExpedition);
 document.querySelector("#sound-button").addEventListener("click", toggleSound);
 document.querySelector("#pause-sound").addEventListener("click", toggleSound);
@@ -1064,4 +1112,5 @@ function interactWithCampfire() {
 
 window.addEventListener("resize", resizeCanvas);
 resizeCanvas();
+loadProgress();
 requestAnimationFrame(drawFrame);
