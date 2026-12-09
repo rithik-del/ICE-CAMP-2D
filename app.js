@@ -10,6 +10,7 @@ const ui = {
     title: document.querySelector("#title-screen"),
     levels: document.querySelector("#levels-screen"),
     instructions: document.querySelector("#instructions-screen"),
+    tutorial: document.querySelector("#tutorial-screen"),
     pause: document.querySelector("#pause-screen"),
     result: document.querySelector("#result-screen")
   }
@@ -44,6 +45,7 @@ const state = {
   health: 100,
   inventory: { wood: 0, food: 0, medical: 0 },
   foundSupplies: { wood: 0, food: 0, medical: 0 },
+  tutorialIndex: 0,
   nearHeatSource: false,
   inWind: false,
   feedback: "",
@@ -70,6 +72,13 @@ const supplies = [
 ];
 const supplyTargets = { wood: 3, food: 2, medical: 1 };
 const supplyNames = { wood: "firewood", food: "rations", medical: "medical kit" };
+const tutorialSteps = [
+  { title: "Move through camp.", copy: "Use WASD or the arrow keys. Click a point on the snow to move there automatically." },
+  { title: "Watch your temperature.", copy: "Stay above 32 C. Cold zones drain heat and health; the blue meter is your body temperature." },
+  { title: "Collect camp supplies.", copy: "Walk close to a supply crate, then press E. The inventory in the lower-right updates immediately." },
+  { title: "Reach the campfire.", copy: "Fire restores body temperature. Press E near the fire and use firewood to keep it burning." },
+  { title: "Complete the objectives.", copy: "Collect 3 firewood, 2 rations, and 1 medical kit, then return to the fire with safe temperature." }
+];
 const keys = new Set();
 const cabinBounds = [
   { x: 148, y: 325, width: 178, height: 83 },
@@ -567,7 +576,6 @@ function playClick() {
 }
 
 function beginExpedition() {
-  state.screen = "playing";
   state.remainingTime = routes[state.selectedLevel].duration;
   state.bodyTemperature = 36.5;
   state.heatLevel = 72;
@@ -586,9 +594,50 @@ function beginExpedition() {
   player.velocityX = 0;
   player.velocityY = 0;
   player.onIce = false;
-  ui.hud.hidden = false;
+  if (state.selectedLevel === 0) {
+    state.tutorialIndex = 0;
+    ui.hud.hidden = true;
+    ui.layer.hidden = false;
+    showTutorialStep();
+  } else {
+    state.screen = "playing";
+    ui.hud.hidden = false;
+    ui.layer.classList.remove("pause-mode", "result-mode");
+    ui.layer.hidden = true;
+  }
+}
+
+function showTutorialStep() {
+  state.screen = "tutorial";
+  const step = tutorialSteps[state.tutorialIndex];
+  document.querySelector("#tutorial-step").textContent = `${state.tutorialIndex + 1} / ${tutorialSteps.length}`;
+  document.querySelector("#tutorial-title").textContent = step.title;
+  document.querySelector("#tutorial-copy").textContent = step.copy;
+  document.querySelectorAll("#tutorial-indicator span").forEach((indicator, index) => {
+    indicator.classList.toggle("is-active", index <= state.tutorialIndex);
+  });
+  document.querySelector("#tutorial-next").innerHTML = state.tutorialIndex === tutorialSteps.length - 1
+    ? 'Start expedition <span aria-hidden="true">-&gt;</span>'
+    : 'Next lesson <span aria-hidden="true">-&gt;</span>';
+  ui.layer.hidden = false;
   ui.layer.classList.remove("pause-mode", "result-mode");
+  showMenuScreen("tutorial");
+}
+
+function finishTutorial() {
+  state.screen = "playing";
+  ui.hud.hidden = false;
   ui.layer.hidden = true;
+  ui.layer.classList.remove("pause-mode", "result-mode");
+}
+
+function advanceTutorial() {
+  if (state.tutorialIndex >= tutorialSteps.length - 1) {
+    finishTutorial();
+  } else {
+    state.tutorialIndex += 1;
+    showTutorialStep();
+  }
 }
 
 function finishExpedition(result, message) {
@@ -673,12 +722,24 @@ document.querySelector("#pause-restart").addEventListener("click", beginExpediti
 document.querySelector("#resume-button").addEventListener("click", resumeExpedition);
 document.querySelector("#result-retry").addEventListener("click", beginExpedition);
 document.querySelector("#result-menu").addEventListener("click", returnToTitle);
+document.querySelector("#tutorial-next").addEventListener("click", advanceTutorial);
+document.querySelector("#tutorial-skip").addEventListener("click", finishTutorial);
 ui.layer.addEventListener("click", (event) => {
   if (event.target.closest("button") && state.soundEnabled) playClick();
 });
 
 window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
+  if (state.screen === "tutorial") {
+    if (key === "enter") {
+      event.preventDefault();
+      advanceTutorial();
+    } else if (key === "escape") {
+      event.preventDefault();
+      finishTutorial();
+    }
+    return;
+  }
   if (event.code === "Space" && ["playing", "pause"].includes(state.screen)) {
     event.preventDefault();
     if (event.repeat) return;

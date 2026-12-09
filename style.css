@@ -539,6 +539,37 @@ canvas {
   font-size: 12px;
 }
 
+.tutorial-panel {
+  max-width: 390px;
+  border-left: 3px solid #e5b66d;
+  padding: 18px 22px;
+  background: rgba(7, 24, 35, 0.66);
+}
+
+.tutorial-panel .eyebrow b {
+  margin-left: auto;
+  color: #f0c781;
+  font-weight: 500;
+}
+
+.tutorial-indicator {
+  display: flex;
+  gap: 7px;
+  margin: 18px 0 5px;
+}
+
+.tutorial-indicator span {
+  width: 24px;
+  height: 3px;
+  border-radius: 3px;
+  background: rgba(220, 241, 245, 0.18);
+}
+
+.tutorial-indicator span.is-active {
+  background: #e5b66d;
+  box-shadow: 0 0 8px rgba(229, 182, 109, 0.45);
+}
+
 .guide-controls {
   display: grid;
   grid-template-columns: 1fr 1fr;
