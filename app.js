@@ -76,9 +76,9 @@ const supplies = [
 const supplyTargets = { wood: 3, food: 2, medical: 1 };
 const supplyNames = { wood: "firewood", food: "rations", medical: "medical kit" };
 const levelData = [
-  { targets: { wood: 3, food: 2, medical: 1 }, safeSeconds: 45, coldLimit: 32 },
-  { targets: { wood: 4, food: 3, medical: 2 }, safeSeconds: 60, coldLimit: 33 },
-  { targets: { wood: 5, food: 3, medical: 2 }, safeSeconds: 75, coldLimit: 33.5 }
+  { targets: { wood: 3, food: 2, medical: 1 }, safeSeconds: 45, coldLimit: 32, warmthRadius: 142, hazardMultiplier: 1 },
+  { targets: { wood: 4, food: 3, medical: 2 }, safeSeconds: 60, coldLimit: 33, warmthRadius: 128, hazardMultiplier: 1.35 },
+  { targets: { wood: 5, food: 3, medical: 2 }, safeSeconds: 75, coldLimit: 33.5, warmthRadius: 118, hazardMultiplier: 1.7 }
 ];
 const tutorialSteps = [
   { title: "Move through camp.", copy: "Use WASD or the arrow keys. Click a point on the snow to move there automatically." },
@@ -209,6 +209,10 @@ function drawEnvironment() {
   sky.addColorStop(1, "#e5f2f2");
   context.fillStyle = sky;
   context.fillRect(0, 0, scene.width, scene.height);
+  if (state.selectedLevel >= 1) {
+    context.fillStyle = state.selectedLevel === 1 ? "rgba(58, 123, 155, 0.12)" : "rgba(37, 82, 125, 0.22)";
+    context.fillRect(0, 0, scene.width, scene.height);
+  }
 
   context.fillStyle = "rgba(229, 244, 246, 0.68)";
   context.beginPath();
@@ -615,6 +619,7 @@ function beginExpedition() {
   state.feedbackUntil = 0;
   state.inWind = false;
   campfire.active = true;
+  campfire.warmthRadius = levelData[state.selectedLevel].warmthRadius;
   player.x = 640;
   player.y = 450;
   player.target = null;
