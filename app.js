@@ -45,6 +45,7 @@ const state = {
   health: 100,
   inventory: { wood: 0, food: 0, medical: 0 },
   foundSupplies: { wood: 0, food: 0, medical: 0 },
+  consumedSupplies: { food: 0, medical: 0 },
   tutorialIndex: 0,
   nearHeatSource: false,
   inWind: false,
@@ -582,6 +583,7 @@ function beginExpedition() {
   state.health = 100;
   state.inventory = { wood: 0, food: 0, medical: 0 };
   state.foundSupplies = { wood: 0, food: 0, medical: 0 };
+  state.consumedSupplies = { food: 0, medical: 0 };
   supplies.forEach((item) => { item.collected = false; });
   state.nearHeatSource = true;
   state.feedback = "";
@@ -751,6 +753,14 @@ window.addEventListener("keydown", (event) => {
     beginExpedition();
     return;
   }
+  if (key === "1" && !event.repeat && state.screen === "playing") {
+    consumeSupply("food");
+    return;
+  }
+  if (key === "2" && !event.repeat && state.screen === "playing") {
+    consumeSupply("medical");
+    return;
+  }
   if (state.screen !== "playing") return;
   if (key === "e") {
     event.preventDefault();
@@ -792,6 +802,25 @@ function interactWithWorld() {
     return;
   } else {
     state.feedback = "Move closer to a supply or the fire.";
+  }
+  state.feedbackUntil = scene.time + 3;
+}
+
+function consumeSupply(type) {
+  if (state.inventory[type] < 1) {
+    state.feedback = `No ${type === "food" ? "rations" : "medical kits"} available.`;
+  } else {
+    state.inventory[type] -= 1;
+    state.consumedSupplies[type] += 1;
+    if (type === "food") {
+      state.bodyTemperature = Math.min(37, state.bodyTemperature + 0.8);
+      state.health = Math.min(100, state.health + 6);
+      state.feedback = "Rations restore warmth and stamina.";
+    } else {
+      state.health = Math.min(100, state.health + 24);
+      state.feedback = "Medical kit restores 24 health.";
+    }
+    playClick();
   }
   state.feedbackUntil = scene.time + 3;
 }
