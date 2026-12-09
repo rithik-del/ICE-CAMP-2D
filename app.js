@@ -149,6 +149,7 @@ function drawFrame(timestamp) {
   const delta = Math.min((timestamp - scene.lastFrame) / 1000 || 0, 0.05);
   scene.lastFrame = timestamp;
   scene.time += delta;
+  updateWeather(delta);
   updateDynamicHazards();
   updateSurvivalClock(delta);
   updatePlayer(delta);
@@ -178,7 +179,10 @@ function updateSurvivalClock(delta) {
   if (state.nearHeatSource) {
     state.bodyTemperature = Math.min(37, state.bodyTemperature + delta * 0.075);
   } else {
-    state.bodyTemperature = Math.max(25, state.bodyTemperature - delta * (state.inWind ? 0.12 : 0.045));
+    const weatherLoss = state.selectedLevel === 1 ? state.weather.temperatureOffset : 0;
+    state.bodyTemperature = Math.max(25, state.bodyTemperature - delta * (
+      (state.inWind ? 0.12 : 0.045) * state.weather.wind + Math.abs(weatherLoss)
+    ));
   }
   if (state.bodyTemperature >= 34.5 && state.nearHeatSource) {
     state.safeTemperatureTime = Math.min(levelData[state.selectedLevel].safeSeconds, state.safeTemperatureTime + delta);
@@ -244,6 +248,19 @@ function drawEnvironment() {
   if (state.selectedLevel >= 1) {
     context.fillStyle = state.selectedLevel === 1 ? "rgba(58, 123, 155, 0.12)" : "rgba(37, 82, 125, 0.22)";
     context.fillRect(0, 0, scene.width, scene.height);
+    context.save();
+    context.globalAlpha = Math.min(0.25, state.weather.wind * 0.16);
+    context.strokeStyle = "#d9f3f7";
+    context.lineWidth = 2;
+    for (let streak = 0; streak < 8; streak += 1) {
+      const y = 390 + streak * 38;
+      const x = ((scene.time * 90 * state.weather.wind + streak * 190) % 1500) - 220;
+      context.beginPath();
+      context.moveTo(x, y);
+      context.lineTo(x + 75 + state.weather.wind * 55, y - 7);
+      context.stroke();
+    }
+    context.restore();
   }
 
   context.fillStyle = "rgba(229, 244, 246, 0.68)";
@@ -322,6 +339,22 @@ function drawHazards() {
     context.fillText(hazard.label, hazard.x, hazard.y + hazard.radiusY + 13);
     context.textAlign = "start";
   });
+}
+
+function updateWeather(delta) {
+  if (state.screen !== "playing") return;
+  state.weather.phase += delta;
+  const cycle = (state.weather.phase % 90) / 90;
+  if (state.selectedLevel === 1) {
+    state.weather.wind = 0.45 + (Math.sin(cycle * Math.PI * 2) + 1) * 0.38;
+    state.weather.snowfall = 0.7 + (Math.cos(cycle * Math.PI * 2) + 1) * 0.45;
+  } else {
+    state.weather.wind = 0.35;
+    state.weather.snowfall = 0.75;
+  }
+  state.weather.temperatureOffset = state.selectedLevel === 1
+    ? -(state.weather.wind * 0.024 + state.weather.snowfall * 0.008)
+    : 0;
 }
 
 function isInsideHazard(x, y, type) {
@@ -531,8 +564,8 @@ function drawIceRidge(x, y, width, height) {
 function drawSnow(delta) {
   context.fillStyle = "rgba(255, 255, 255, 0.78)";
   snow.forEach((flake) => {
-    flake.y += flake.speed * delta;
-    flake.x += (flake.drift + Math.sin(scene.time + flake.y * 0.01) * 5) * delta;
+    flake.y += flake.speed * state.weather.snowfall * delta;
+    flake.x += (flake.drift * state.weather.wind + Math.sin(scene.time + flake.y * 0.01) * 5 + state.weather.wind * 18) * delta;
     if (flake.y > scene.height + 4) {
       flake.y = -4;
       flake.x = (flake.x + 113) % scene.width;
