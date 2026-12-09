@@ -47,6 +47,7 @@ const state = {
   foundSupplies: { wood: 0, food: 0, medical: 0 },
   consumedSupplies: { food: 0, medical: 0 },
   safeTemperatureTime: 0,
+  survivalTime: 0,
   tutorialIndex: 0,
   nearHeatSource: false,
   inWind: false,
@@ -139,6 +140,7 @@ function drawFrame(timestamp) {
 function updateSurvivalClock(delta) {
   if (state.screen !== "playing") return;
   state.remainingTime = Math.max(0, state.remainingTime - delta);
+  state.survivalTime += delta;
   if (campfire.active) {
     state.heatLevel = Math.max(0, state.heatLevel - delta * 0.18);
     if (state.heatLevel === 0) campfire.active = false;
@@ -157,10 +159,10 @@ function updateSurvivalClock(delta) {
   }
   if (state.bodyTemperature < levelData[state.selectedLevel].coldLimit) {
     state.health = Math.max(0, state.health - delta * 0.9);
-    if (state.health === 0) {
-      finishExpedition("lost", "The cold became too much before you could secure the camp.");
-      return;
-    }
+  }
+  if (state.health === 0 || state.bodyTemperature <= 25) {
+    finishExpedition("lost", "The cold became too much before you could secure the camp.");
+    return;
   }
   if (state.remainingTime === 0) {
     finishExpedition("lost", "The storm closed in before the camp was ready.");
@@ -606,6 +608,7 @@ function beginExpedition() {
   state.foundSupplies = { wood: 0, food: 0, medical: 0 };
   state.consumedSupplies = { food: 0, medical: 0 };
   state.safeTemperatureTime = 0;
+  state.survivalTime = 0;
   supplies.forEach((item) => { item.collected = false; });
   state.nearHeatSource = true;
   state.feedback = "";
