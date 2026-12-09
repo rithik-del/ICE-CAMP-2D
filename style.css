@@ -334,6 +334,12 @@ canvas {
 .menu-panel {
   width: min(440px, 100%);
   color: #f4fbfc;
+  animation: panel-enter 220ms ease-out;
+}
+
+@keyframes panel-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .menu-panel[hidden] {
