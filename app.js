@@ -47,6 +47,7 @@ const state = {
   foundSupplies: { wood: 0, food: 0, medical: 0 },
   consumedSupplies: { food: 0, medical: 0 },
   resourceWaste: 0,
+  collectionEffect: null,
   safeTemperatureTime: 0,
   survivalTime: 0,
   tutorialIndex: 0,
@@ -159,6 +160,7 @@ function drawFrame(timestamp) {
   drawEnvironment();
   drawPlayer();
   drawInteractionPrompt();
+  drawCollectionEffect();
   drawSnow(delta);
   drawColdVignette();
   requestAnimationFrame(drawFrame);
@@ -565,6 +567,16 @@ function drawIceRidge(x, y, width, height) {
   context.stroke();
 }
 
+function drawCollectionEffect() {
+  if (!state.collectionEffect || scene.time > state.collectionEffect.until) return;
+  const progress = 1 - (state.collectionEffect.until - scene.time) / 0.55;
+  context.strokeStyle = `rgba(255, 215, 153, ${1 - progress})`;
+  context.lineWidth = 3;
+  context.beginPath();
+  context.arc(state.collectionEffect.x, state.collectionEffect.y - 8, 12 + progress * 28, 0, Math.PI * 2);
+  context.stroke();
+}
+
 function drawSnow(delta) {
   context.fillStyle = "rgba(255, 255, 255, 0.78)";
   snow.forEach((flake) => {
@@ -726,6 +738,7 @@ function beginExpedition() {
   state.inventory = { wood: 0, food: 0, medical: 0 };
   state.foundSupplies = { wood: 0, food: 0, medical: 0 };
   state.consumedSupplies = { food: 0, medical: 0 };
+  state.resourceWaste = 0;
   state.safeTemperatureTime = 0;
   state.survivalTime = 0;
   configureSupplyLayout();
@@ -977,9 +990,16 @@ function findNearbySupply() {
 function interactWithWorld() {
   const supply = findNearbySupply();
   if (supply) {
+    const limits = { wood: 6, food: 5, medical: 4 };
+    if (state.inventory[supply.type] >= limits[supply.type]) {
+      state.feedback = `Inventory full: ${supplyNames[supply.type]}.`;
+      state.feedbackUntil = scene.time + 3;
+      return;
+    }
     supply.collected = true;
     state.inventory[supply.type] += 1;
     state.foundSupplies[supply.type] += 1;
+    state.collectionEffect = { x: supply.x, y: supply.y, until: scene.time + 0.55 };
     state.feedback = `${supplyNames[supply.type]} added to supplies.`;
     playClick();
   } else if (Math.hypot(player.x - campfire.x, player.y - campfire.y) <= campfire.interactionRadius) {
@@ -994,6 +1014,12 @@ function interactWithWorld() {
 function consumeSupply(type) {
   if (state.inventory[type] < 1) {
     state.feedback = `No ${type === "food" ? "rations" : "medical kits"} available.`;
+  } else if (type === "food" && state.bodyTemperature >= 36.5 && state.health >= 100) {
+    state.resourceWaste += 1;
+    state.feedback = "Rations are not needed at full warmth.";
+  } else if (type === "medical" && state.health >= 100) {
+    state.resourceWaste += 1;
+    state.feedback = "Medical kit is not needed at full health.";
   } else {
     state.inventory[type] -= 1;
     state.consumedSupplies[type] += 1;
