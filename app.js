@@ -46,6 +46,7 @@ const state = {
   inventory: { wood: 0, food: 0, medical: 0 },
   foundSupplies: { wood: 0, food: 0, medical: 0 },
   consumedSupplies: { food: 0, medical: 0 },
+  safeTemperatureTime: 0,
   tutorialIndex: 0,
   nearHeatSource: false,
   inWind: false,
@@ -73,6 +74,11 @@ const supplies = [
 ];
 const supplyTargets = { wood: 3, food: 2, medical: 1 };
 const supplyNames = { wood: "firewood", food: "rations", medical: "medical kit" };
+const levelData = [
+  { targets: { wood: 3, food: 2, medical: 1 }, safeSeconds: 45, coldLimit: 32 },
+  { targets: { wood: 4, food: 3, medical: 2 }, safeSeconds: 60, coldLimit: 33 },
+  { targets: { wood: 5, food: 3, medical: 2 }, safeSeconds: 75, coldLimit: 33.5 }
+];
 const tutorialSteps = [
   { title: "Move through camp.", copy: "Use WASD or the arrow keys. Click a point on the snow to move there automatically." },
   { title: "Watch your temperature.", copy: "Stay above 32 C. Cold zones drain heat and health; the blue meter is your body temperature." },
@@ -104,9 +110,12 @@ function resizeCanvas() {
 
 function checkExpeditionProgress() {
   if (state.screen !== "playing") return;
-  const suppliesSecured = Object.keys(supplyTargets).every((type) => state.foundSupplies[type] >= supplyTargets[type]);
+  const targets = levelData[state.selectedLevel].targets;
+  const suppliesSecured = Object.keys(targets).every((type) => state.foundSupplies[type] >= targets[type]);
   const returnedToFire = Math.hypot(player.x - campfire.x, player.y - campfire.y) <= campfire.warmthRadius;
-  if (suppliesSecured && returnedToFire && campfire.active) {
+  const safeRequirement = levelData[state.selectedLevel].safeSeconds;
+  const safeForRequiredTime = state.safeTemperatureTime >= safeRequirement;
+  if (suppliesSecured && returnedToFire && campfire.active && safeForRequiredTime) {
     finishExpedition("won", "You brought the essential supplies home and kept the campfire burning.");
   }
 }
@@ -141,7 +150,12 @@ function updateSurvivalClock(delta) {
   } else {
     state.bodyTemperature = Math.max(25, state.bodyTemperature - delta * (state.inWind ? 0.12 : 0.045));
   }
-  if (state.bodyTemperature < 32.5) {
+  if (state.bodyTemperature >= 34.5 && state.nearHeatSource) {
+    state.safeTemperatureTime = Math.min(levelData[state.selectedLevel].safeSeconds, state.safeTemperatureTime + delta);
+  } else {
+    state.safeTemperatureTime = Math.max(0, state.safeTemperatureTime - delta * 0.35);
+  }
+  if (state.bodyTemperature < levelData[state.selectedLevel].coldLimit) {
     state.health = Math.max(0, state.health - delta * 0.9);
     if (state.health === 0) {
       finishExpedition("lost", "The cold became too much before you could secure the camp.");
@@ -157,12 +171,19 @@ function updateHUD() {
   const minutes = Math.floor(state.remainingTime / 60);
   const seconds = Math.floor(state.remainingTime % 60);
   const collected = Object.values(state.foundSupplies).reduce((total, count) => total + count, 0);
+  const targets = levelData[state.selectedLevel].targets;
   const needed = Object.keys(supplyTargets)
-    .filter((type) => state.foundSupplies[type] < supplyTargets[type])
-    .map((type) => `${supplyTargets[type] - state.foundSupplies[type]} ${type}`);
+    .filter((type) => state.foundSupplies[type] < targets[type])
+    .map((type) => `${targets[type] - state.foundSupplies[type]} ${type}`);
   const suppliesSecured = needed.length === 0;
+  const neededCount = Object.values(targets).reduce((total, count) => total + count, 0);
   hud.route.textContent = `FIELD NOTE / ${routes[state.selectedLevel].name}`;
-  hud.objective.textContent = suppliesSecured ? "Return to the fire to secure supplies" : `Find ${needed.join(", ")} (${Math.min(6, collected)}/6)`;
+  if (suppliesSecured) {
+    const safeSeconds = levelData[state.selectedLevel].safeSeconds;
+    hud.objective.textContent = `Remain safe by the fire (${Math.floor(state.safeTemperatureTime)}/${safeSeconds}s)`;
+  } else {
+    hud.objective.textContent = `Find ${needed.join(", ")} (${Math.min(neededCount, collected)}/${neededCount})`;
+  }
   if (scene.time > state.feedbackUntil) state.feedback = "";
   const nearbySupply = findNearbySupply();
   const hazardHint = state.inWind ? "Cutting wind. Move out of the gust." : player.onIce ? "Slippery ice. Ease your steps." : state.nearHeatSource ? "The fire is warming you." : campfire.active ? "Return to the fire when cold." : "The fire is out. Find wood to relight it.";
@@ -584,6 +605,7 @@ function beginExpedition() {
   state.inventory = { wood: 0, food: 0, medical: 0 };
   state.foundSupplies = { wood: 0, food: 0, medical: 0 };
   state.consumedSupplies = { food: 0, medical: 0 };
+  state.safeTemperatureTime = 0;
   supplies.forEach((item) => { item.collected = false; });
   state.nearHeatSource = true;
   state.feedback = "";
