@@ -15,8 +15,8 @@ const ui = {
   }
 };
 const routes = [
-  { name: "FIRST LIGHT", duration: 300 },
-  { name: "BLUE HOUR", duration: 240 },
+  { name: "SURVIVAL TRAINING", duration: 300 },
+  { name: "FROZEN HAZARDS", duration: 240 },
   { name: "WHITEOUT", duration: 180 }
 ];
 const hud = {
