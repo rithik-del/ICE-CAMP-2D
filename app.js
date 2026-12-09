@@ -815,9 +815,14 @@ function finishExpedition(result, message) {
   const minutes = Math.floor(state.survivalTime / 60);
   const seconds = Math.floor(state.survivalTime % 60);
   const healthBonus = Math.round(state.health * 4);
+  const survivalPoints = Math.round(state.survivalTime * 4);
+  const supplyPoints = foundCount * 100;
+  const objectivePoints = result === "won" ? 600 : 0;
+  const temperaturePoints = Math.round(state.safeTemperatureTime * 8);
+  const efficiencyPoints = Math.max(0, 300 - state.resourceWaste * 75);
   const score = result === "won"
-    ? 1000 + foundCount * 100 + Math.round(state.remainingTime) * 3 + healthBonus
-    : foundCount * 75 + Math.round(state.survivalTime) * 2;
+    ? survivalPoints + supplyPoints + objectivePoints + temperaturePoints + healthBonus + efficiencyPoints
+    : survivalPoints + foundCount * 75 - state.resourceWaste * 75;
   document.querySelector("#score-label").textContent = String(score);
   document.querySelector("#supplies-label").textContent = `${foundCount} / ${neededCount}`;
   document.querySelector("#survival-label").textContent = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
