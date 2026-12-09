@@ -36,13 +36,10 @@
             <h2 id="levels-title">Pick a route.</h2>
             <div class="route-list">
               <button class="route-card is-selected" data-level="0" type="button">
-                <span class="route-number">01</span><span><strong>Survival Training</strong><small>A controlled start. Learn to survive the camp.</small></span><span class="route-check">SELECTED</span>
+                <span class="route-number">01</span><span><strong>Survival Training</strong><small>A controlled start. Learn to survive the camp.</small></span><span class="route-check">UNLOCKED</span>
               </button>
-              <button class="route-card" data-level="1" type="button">
-                <span class="route-number">02</span><span><strong>Frozen Hazards</strong><small>Moving cold zones and faster risks.</small></span><span class="route-check">SELECT</span>
-              </button>
-              <button class="route-card" data-level="2" type="button">
-                <span class="route-number">03</span><span><strong>Whiteout</strong><small>Fast winds. No room for mistakes.</small></span><span class="route-check">SELECT</span>
+              <button class="route-card is-locked" data-level="1" type="button" aria-disabled="true">
+                <span class="route-number">02</span><span><strong>Frozen Hazards</strong><small>Moving cold zones and faster risks.</small></span><span class="route-check">LOCKED</span>
               </button>
             </div>
             <div class="screen-actions"><button class="button button-primary" id="route-start" type="button">Start this route <span aria-hidden="true">-&gt;</span></button><button class="text-button" data-screen="title" type="button">Back</button></div>

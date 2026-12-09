@@ -17,8 +17,7 @@ const ui = {
 };
 const routes = [
   { name: "SURVIVAL TRAINING", duration: 300 },
-  { name: "FROZEN HAZARDS", duration: 240 },
-  { name: "WHITEOUT", duration: 180 }
+  { name: "FROZEN HAZARDS", duration: 240 }
 ];
 const hud = {
   route: document.querySelector("#route-label"),
@@ -46,6 +45,7 @@ const state = {
   inventory: { wood: 0, food: 0, medical: 0 },
   foundSupplies: { wood: 0, food: 0, medical: 0 },
   consumedSupplies: { food: 0, medical: 0 },
+  resourceWaste: 0,
   safeTemperatureTime: 0,
   survivalTime: 0,
   tutorialIndex: 0,
@@ -53,10 +53,17 @@ const state = {
   inWind: false,
   feedback: "",
   feedbackUntil: 0,
-  hazardWarning: ""
+  hazardWarning: "",
+  weather: { wind: 0.5, snowfall: 1, temperatureOffset: 0, phase: 0 },
+  progress: { level1Completed: false, level2Completed: false }
 };
 const player = { x: 640, y: 450, radius: 13, speed: 205, directionX: 0, directionY: 1, walkTime: 0, target: null, velocityX: 0, velocityY: 0, onIce: false };
 const campfire = { x: 640, y: 520, warmthRadius: 142, interactionRadius: 112, active: true };
+const heatSources = [
+  { x: 640, y: 520, radius: 142, active: true, type: "main" },
+  { x: 230, y: 620, radius: 85, active: true, type: "shelter" },
+  { x: 1050, y: 470, radius: 82, active: true, type: "flare" }
+];
 const hazards = [
   { type: "ice", x: 460, y: 565, radiusX: 58, radiusY: 28, label: "THIN ICE" },
   { type: "ice", x: 990, y: 535, radiusX: 52, radiusY: 23, label: "THIN ICE" },
@@ -78,7 +85,10 @@ const supplies = [
   { type: "food", x: 360, y: 625 },
   { type: "food", x: 535, y: 610 },
   { type: "medical", x: 785, y: 620 },
-  { type: "medical", x: 895, y: 490 }
+  { type: "medical", x: 895, y: 490 },
+  { type: "wood", x: 180, y: 470 },
+  { type: "food", x: 1125, y: 590 },
+  { type: "medical", x: 555, y: 655 }
 ];
 supplies.forEach((item) => {
   item.baseX = item.x;
@@ -88,8 +98,7 @@ const supplyTargets = { wood: 3, food: 2, medical: 1 };
 const supplyNames = { wood: "firewood", food: "rations", medical: "medical kit" };
 const levelData = [
   { targets: { wood: 3, food: 2, medical: 1 }, safeSeconds: 45, coldLimit: 32, warmthRadius: 142, hazardMultiplier: 1, fireDecay: 0.18 },
-  { targets: { wood: 4, food: 3, medical: 2 }, safeSeconds: 60, coldLimit: 33, warmthRadius: 128, hazardMultiplier: 1.35, fireDecay: 0.26 },
-  { targets: { wood: 5, food: 3, medical: 2 }, safeSeconds: 75, coldLimit: 33.5, warmthRadius: 118, hazardMultiplier: 1.7, fireDecay: 0.34 }
+  { targets: { wood: 4, food: 3, medical: 2 }, safeSeconds: 60, coldLimit: 33, warmthRadius: 128, hazardMultiplier: 1.35, fireDecay: 0.26 }
 ];
 const tutorialSteps = [
   { title: "Move through camp.", copy: "Use WASD or the arrow keys. Click a point on the snow to move there automatically." },
@@ -124,7 +133,11 @@ function checkExpeditionProgress() {
   if (state.screen !== "playing") return;
   const targets = levelData[state.selectedLevel].targets;
   const suppliesSecured = Object.keys(targets).every((type) => state.foundSupplies[type] >= targets[type]);
-  const returnedToFire = Math.hypot(player.x - campfire.x, player.y - campfire.y) <= campfire.warmthRadius;
+  const nearMainFire = Math.hypot(player.x - campfire.x, player.y - campfire.y) <= campfire.warmthRadius;
+  const nearLevel2Heat = state.selectedLevel === 1 && heatSources.slice(1).some((source) =>
+    source.active && Math.hypot(player.x - source.x, player.y - source.y) <= source.radius
+  );
+  const returnedToFire = nearMainFire || nearLevel2Heat;
   const safeRequirement = levelData[state.selectedLevel].safeSeconds;
   const safeForRequiredTime = state.safeTemperatureTime >= safeRequirement;
   if (suppliesSecured && returnedToFire && campfire.active && safeForRequiredTime) {
@@ -158,7 +171,10 @@ function updateSurvivalClock(delta) {
     if (state.heatLevel === 0) campfire.active = false;
   }
   const fireDistance = Math.hypot(player.x - campfire.x, player.y - campfire.y);
-  state.nearHeatSource = campfire.active && fireDistance <= campfire.warmthRadius;
+  const secondaryHeat = state.selectedLevel === 1 && heatSources.slice(1).some((source) =>
+    source.active && Math.hypot(player.x - source.x, player.y - source.y) <= source.radius
+  );
+  state.nearHeatSource = (campfire.active && fireDistance <= campfire.warmthRadius) || secondaryHeat;
   if (state.nearHeatSource) {
     state.bodyTemperature = Math.min(37, state.bodyTemperature + delta * 0.075);
   } else {
@@ -263,6 +279,7 @@ function drawEnvironment() {
   drawIceRidge(818, 545, 330, 75);
   drawIceRidge(65, 607, 300, 58);
   drawCampfire();
+  drawHeatSources();
   supplies.forEach(drawSupply);
 }
 
@@ -440,6 +457,22 @@ function drawCampfire() {
     context.ellipse(campfire.x, campfire.y - 7, 9, 4, 0, 0, Math.PI * 2);
     context.fill();
   }
+}
+
+function drawHeatSources() {
+  if (state.selectedLevel !== 1) return;
+  heatSources.slice(1).forEach((source, index) => {
+    const pulse = 1 + Math.sin(scene.time * 3 + index) * 0.08;
+    const glow = context.createRadialGradient(source.x, source.y - 8, 4, source.x, source.y - 8, source.radius * pulse);
+    glow.addColorStop(0, "rgba(255, 190, 92, 0.32)");
+    glow.addColorStop(1, "rgba(255, 190, 92, 0)");
+    context.fillStyle = glow;
+    context.fillRect(source.x - source.radius, source.y - source.radius, source.radius * 2, source.radius * 2);
+    context.fillStyle = "#ef9b55";
+    context.beginPath();
+    context.arc(source.x, source.y - 8, 7, 0, Math.PI * 2);
+    context.fill();
+  });
 }
 
 function drawCabin(x, y, scale) {
@@ -793,7 +826,8 @@ function configureSupplyLayout() {
     const positions = [
       [245, 430], [1080, 510], [985, 405], [320, 650],
       [820, 430], [500, 650], [1085, 650],
-      [205, 620], [735, 650]
+      [205, 620], [735, 650], [180, 470],
+      [1125, 590], [555, 655]
     ];
     supplies.forEach((item, index) => {
       item.x = positions[index][0];
