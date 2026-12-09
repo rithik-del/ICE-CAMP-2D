@@ -732,6 +732,23 @@ function playClick() {
   oscillator.stop(audioContext.currentTime + 0.07);
 }
 
+function playTone(frequency, duration, volume = 0.03) {
+  if (!state.soundEnabled) return;
+  const AudioContextType = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextType) return;
+  if (!audioContext) audioContext = new AudioContextType();
+  const oscillator = audioContext.createOscillator();
+  const gain = audioContext.createGain();
+  oscillator.type = "triangle";
+  oscillator.frequency.value = frequency;
+  gain.gain.setValueAtTime(volume, audioContext.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + duration);
+  oscillator.connect(gain);
+  gain.connect(audioContext.destination);
+  oscillator.start();
+  oscillator.stop(audioContext.currentTime + duration);
+}
+
 function beginExpedition() {
   state.remainingTime = routes[state.selectedLevel].duration;
   state.bodyTemperature = 36.5;
