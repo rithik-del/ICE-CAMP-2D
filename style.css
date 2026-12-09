@@ -555,6 +555,10 @@ canvas {
   font: 16px Consolas, monospace;
 }
 
+.screen-actions button[hidden] {
+  display: none;
+}
+
 .text-button {
   border: 0;
   background: transparent;
