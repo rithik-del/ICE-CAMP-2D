@@ -204,7 +204,9 @@ function updateSurvivalClock(delta) {
     return;
   }
   if (state.remainingTime === 0) {
-    finishExpedition("lost", "The storm closed in before the camp was ready.");
+    finishExpedition("lost", state.selectedLevel === 1
+      ? "Frozen Hazards overwhelmed you before all objectives were secured."
+      : "The storm closed in before the camp was ready.");
   }
 }
 
@@ -804,6 +806,10 @@ function advanceTutorial() {
 
 function finishExpedition(result, message) {
   state.result = result;
+  if (result === "won") {
+    if (state.selectedLevel === 0) state.progress.level1Completed = true;
+    if (state.selectedLevel === 1) state.progress.level2Completed = true;
+  }
   keys.clear();
   player.target = null;
   player.velocityX = 0;
