@@ -828,9 +828,11 @@ function consumeSupply(type) {
 function interactWithCampfire() {
   if (state.inventory.wood < 1) {
     state.feedback = "Find firewood to stoke the campfire.";
+  } else if (state.heatLevel >= 96) {
+    state.feedback = "The campfire is already at full heat.";
   } else {
     state.inventory.wood -= 1;
-    state.heatLevel = Math.min(100, state.heatLevel + 24);
+    state.heatLevel = Math.min(100, state.heatLevel + 28);
     campfire.active = true;
     state.feedback = "The fire catches. Heat restored.";
     playClick();
