@@ -80,12 +80,16 @@ const supplies = [
   { type: "medical", x: 785, y: 620 },
   { type: "medical", x: 895, y: 490 }
 ];
+supplies.forEach((item) => {
+  item.baseX = item.x;
+  item.baseY = item.y;
+});
 const supplyTargets = { wood: 3, food: 2, medical: 1 };
 const supplyNames = { wood: "firewood", food: "rations", medical: "medical kit" };
 const levelData = [
-  { targets: { wood: 3, food: 2, medical: 1 }, safeSeconds: 45, coldLimit: 32, warmthRadius: 142, hazardMultiplier: 1 },
-  { targets: { wood: 4, food: 3, medical: 2 }, safeSeconds: 60, coldLimit: 33, warmthRadius: 128, hazardMultiplier: 1.35 },
-  { targets: { wood: 5, food: 3, medical: 2 }, safeSeconds: 75, coldLimit: 33.5, warmthRadius: 118, hazardMultiplier: 1.7 }
+  { targets: { wood: 3, food: 2, medical: 1 }, safeSeconds: 45, coldLimit: 32, warmthRadius: 142, hazardMultiplier: 1, fireDecay: 0.18 },
+  { targets: { wood: 4, food: 3, medical: 2 }, safeSeconds: 60, coldLimit: 33, warmthRadius: 128, hazardMultiplier: 1.35, fireDecay: 0.26 },
+  { targets: { wood: 5, food: 3, medical: 2 }, safeSeconds: 75, coldLimit: 33.5, warmthRadius: 118, hazardMultiplier: 1.7, fireDecay: 0.34 }
 ];
 const tutorialSteps = [
   { title: "Move through camp.", copy: "Use WASD or the arrow keys. Click a point on the snow to move there automatically." },
@@ -150,7 +154,7 @@ function updateSurvivalClock(delta) {
   state.remainingTime = Math.max(0, state.remainingTime - delta);
   state.survivalTime += delta;
   if (campfire.active) {
-    state.heatLevel = Math.max(0, state.heatLevel - delta * 0.18);
+    state.heatLevel = Math.max(0, state.heatLevel - delta * levelData[state.selectedLevel].fireDecay);
     if (state.heatLevel === 0) campfire.active = false;
   }
   const fireDistance = Math.hypot(player.x - campfire.x, player.y - campfire.y);
@@ -654,11 +658,13 @@ function beginExpedition() {
   state.consumedSupplies = { food: 0, medical: 0 };
   state.safeTemperatureTime = 0;
   state.survivalTime = 0;
+  configureSupplyLayout();
   supplies.forEach((item) => { item.collected = false; });
   state.nearHeatSource = true;
   state.feedback = "";
   state.feedbackUntil = 0;
   state.inWind = false;
+  state.hazardWarning = "";
   campfire.active = true;
   campfire.warmthRadius = levelData[state.selectedLevel].warmthRadius;
   player.x = 640;
@@ -776,6 +782,24 @@ function updateSoundControls() {
 function toggleSound() {
   state.soundEnabled = !state.soundEnabled;
   updateSoundControls();
+}
+
+function configureSupplyLayout() {
+  supplies.forEach((item) => {
+    item.x = item.baseX;
+    item.y = item.baseY;
+  });
+  if (state.selectedLevel >= 1) {
+    const positions = [
+      [245, 430], [1080, 510], [985, 405], [320, 650],
+      [820, 430], [500, 650], [1085, 650],
+      [205, 620], [735, 650]
+    ];
+    supplies.forEach((item, index) => {
+      item.x = positions[index][0];
+      item.y = positions[index][1];
+    });
+  }
 }
 
 document.querySelectorAll("[data-screen]").forEach((button) => {
