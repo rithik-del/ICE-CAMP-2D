@@ -1077,7 +1077,7 @@ function interactWithWorld() {
     state.foundSupplies[supply.type] += 1;
     state.collectionEffect = { x: supply.x, y: supply.y, until: scene.time + 0.55 };
     state.feedback = `${supplyNames[supply.type]} added to supplies.`;
-    playClick();
+    playTone(680 + state.inventory[supply.type] * 35, 0.12);
   } else if (Math.hypot(player.x - campfire.x, player.y - campfire.y) <= campfire.interactionRadius) {
     interactWithCampfire();
     return;
@@ -1122,7 +1122,7 @@ function interactWithCampfire() {
     state.heatLevel = Math.min(100, state.heatLevel + 28);
     campfire.active = true;
     state.feedback = "The fire catches. Heat restored.";
-    playClick();
+    playTone(220, 0.18, 0.04);
   }
   state.feedbackUntil = scene.time + 3;
 }
