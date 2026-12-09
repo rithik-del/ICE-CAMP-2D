@@ -52,7 +52,8 @@ const state = {
   nearHeatSource: false,
   inWind: false,
   feedback: "",
-  feedbackUntil: 0
+  feedbackUntil: 0,
+  hazardWarning: ""
 };
 const player = { x: 640, y: 450, radius: 13, speed: 205, directionX: 0, directionY: 1, walkTime: 0, target: null, velocityX: 0, velocityY: 0, onIce: false };
 const campfire = { x: 640, y: 520, warmthRadius: 142, interactionRadius: 112, active: true };
@@ -62,6 +63,12 @@ const hazards = [
   { type: "wind", x: 155, y: 620, radiusX: 82, radiusY: 46, label: "WIND CUT" },
   { type: "wind", x: 1120, y: 610, radiusX: 86, radiusY: 50, label: "WIND CUT" }
 ];
+hazards.forEach((hazard) => {
+  hazard.baseX = hazard.x;
+  hazard.baseY = hazard.y;
+  hazard.baseRadiusX = hazard.radiusX;
+  hazard.baseRadiusY = hazard.radiusY;
+});
 const supplies = [
   { type: "wood", x: 360, y: 455 },
   { type: "wood", x: 915, y: 590 },
@@ -125,6 +132,7 @@ function drawFrame(timestamp) {
   const delta = Math.min((timestamp - scene.lastFrame) / 1000 || 0, 0.05);
   scene.lastFrame = timestamp;
   scene.time += delta;
+  updateDynamicHazards();
   updateSurvivalClock(delta);
   updatePlayer(delta);
   checkExpeditionProgress();
